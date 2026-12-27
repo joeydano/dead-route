@@ -1,0 +1,272 @@
+import { expect, test, type Page } from '@playwright/test'
+import { PNG } from 'pngjs'
+
+const repair = 'ip route replace default via 192.168.10.1'
+const initial = 'Restore contact with the door controller'
+
+// Advance actual keyboard input by simulated frame time. No game hooks or wall-clock sleeps.
+async function walk(page: Page, key: string, ms: number) {
+  await page.keyboard.down(key)
+  await page.clock.runFor(ms)
+  await page.keyboard.up(key)
+  await page.clock.runFor(48)
+}
+
+async function boot(page: Page) {
+  const epoch = new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({ time: epoch })
+  await page.clock.pauseAt(new Date(epoch.getTime() + 2000))
+  await page.goto('./')
+  await page.clock.runFor(150)
+  await expect(page.locator('#startup')).toBeHidden()
+  await expect(page.locator('#objective')).toHaveText(initial)
+  await expect(page.locator('footer .signal')).toHaveText('OFFLINE')
+  await expect(page.locator('#controls')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#hint')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('canvas')).toBeInViewport({ ratio: 1 })
+}
+
+// Locate the orange hard hat from the rendered pixels, independent of internal coordinates.
+async function position(page: Page) {
+  const rect = (await page.locator('canvas').boundingBox())!
+  const { data, width, height } = PNG.sync.read(await page.screenshot({ clip: rect }))
+  let left = width, right = 0, top = height
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i] !== 255 || data[i + 1] !== 138 || data[i + 2] !== 40) continue
+    const x = (i / 4) % width
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    top = Math.min(top, Math.floor(i / (4 * width)))
+  }
+  expect(left, 'Technician should be visible').toBeLessThan(right)
+  return { x: Math.round((right + left) * 248 / width), y: Math.round(top * 264 / height) + 28 }
+}
+
+async function submit(page: Page, text: string) {
+  const field = page.getByRole('textbox', { name: 'Command' })
+  await expect(field).toBeFocused()
+  await field.fill(text)
+  await page.keyboard.press('Enter')
+  await expect(field).toHaveValue('')
+}
+
+async function approachConsole(page: Page) {
+  await walk(page, 'd', 1872)
+  await walk(page, 'w', 704)
+  await expect(page.locator('#prompt')).toHaveText('E Use console')
+}
+
+async function openTerminal(page: Page) {
+  await page.keyboard.press('e')
+  await expect(page.locator('#terminal')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#terminal')).toContainText('192.168.20.15')
+  await expect(page.locator('#command')).toBeFocused()
+}
+
+async function closeTerminal(page: Page) {
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#terminal')).toBeHidden()
+  await expect(page.locator('#room')).toBeFocused()
+}
+
+async function blockedExit(page: Page) {
+  await walk(page, 'ArrowRight', 3040)
+  await expect(page.locator('#prompt')).toHaveText('E Inspect door')
+  const reached = await position(page)
+  expect(reached.x).toBeGreaterThan(410)
+  await walk(page, 'ArrowRight', 864)
+  const held = await position(page)
+  expect(held.x).toBe(reached.x)
+  // Walk frames lift the hard hat by one logical pixel while moving into the shutter.
+  expect(Math.abs(held.y - reached.y)).toBeLessThanOrEqual(1)
+  await expect(page.locator('#ending')).toBeHidden()
+}
+
+async function finish(page: Page) {
+  await expect(page.locator('footer .signal')).toHaveText('ONLINE')
+  await expect(page.locator('#ending')).toBeHidden()
+  await walk(page, 'd', 3408)
+  await expect(page.getByRole('heading', { name: 'Relay restored' })).toBeVisible()
+  await expect(page.locator('#ending')).toContainText('192.168.10.0/24')
+  await expect(page.locator('#replay')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.clock.runFor(64)
+  await expect(page.locator('#ending')).toBeHidden()
+  await expect(page.locator('#objective')).toHaveText(initial)
+  await expect(page.locator('footer .signal')).toHaveText('OFFLINE')
+}
+
+test('R1–R7 • inspect the fault, repair, cross and replay', async ({ page }) => {
+  const problems: string[] = []
+  const requests: string[] = []
+  page.on('pageerror', error => problems.push(error.message))
+  page.on('console', msg => { if (msg.type() === 'error') problems.push(msg.text()) })
+  page.on('response', response => { if (!response.ok()) problems.push(response.url()) })
+  page.on('requestfailed', request => problems.push(request.url()))
+  page.on('request', request => requests.push(request.url()))
+  await boot(page)
+  const spawn = await position(page)
+  await walk(page, 'w', 1808)
+  await expect(page.locator('#prompt')).toHaveText('E Inspect router')
+  expect((await position(page)).y).toBeGreaterThan(86)
+  await page.keyboard.press('e')
+  await expect(page.getByRole('status').filter({ hasText: 'LAN router' })).toHaveText('LAN router · 192.168.10.1/24')
+  await page.keyboard.press('Escape')
+  await walk(page, 'ArrowDown', 1104)
+  await approachConsole(page)
+  await blockedExit(page)
+  await page.keyboard.press('e')
+  await expect(page.locator('#message')).toHaveText('Authorization offline · controller 192.168.20.15')
+  await page.keyboard.press('Escape')
+  await walk(page, 'a', 2144)
+  const before = await position(page)
+  await openTerminal(page)
+  await page.keyboard.down('a')
+  await page.clock.runFor(600)
+  await page.keyboard.up('a')
+  await page.keyboard.type('wsd')
+  await expect(page.locator('#command')).toHaveValue('awsd')
+  await page.keyboard.press('Enter')
+  await closeTerminal(page)
+  await page.clock.runFor(96)
+  expect(await position(page)).toEqual(before)
+  await openTerminal(page)
+  const log = page.getByRole('log')
+  const priorRequests = requests.length
+  await submit(page, 'help')
+  await expect(log).toContainText('ip route replace default via <IPv4>')
+  await submit(page, 'ip addr')
+  await expect(log).toContainText('192.168.10.20/24')
+  await submit(page, 'ping 192.168.10.1')
+  await expect(log).toContainText('Reply from 192.168.10.1')
+  await submit(page, 'ping 192.168.20.15')
+  await expect(log).toContainText('Next hop 192.168.10.254 does not answer')
+  await submit(page, 'ip route replace default via 192.168.10.99')
+  await expect(page.locator('#terminal .signal')).toHaveText('OFFLINE')
+  await submit(page, 'ip route replace default via 192.168.20.1')
+  await submit(page, 'ip route')
+  await expect(log).toContainText('default via 192.168.10.99')
+  await submit(page, '  ip  route replace  default via 192.168.10.1 ')
+  await expect(page.locator('#terminal .signal')).toHaveText('ONLINE')
+  await submit(page, 'ping 192.168.20.15')
+  await expect(log).toContainText('Reply from 192.168.20.15')
+  expect(requests.length).toBe(priorRequests)
+  await closeTerminal(page)
+  await finish(page)
+  expect(await position(page)).toEqual(spawn)
+  await approachConsole(page)
+  await openTerminal(page)
+  await expect(log).not.toContainText('ping')
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('#command')).toHaveValue('')
+  await submit(page, 'ip route')
+  await expect(log).toContainText('default via 192.168.10.254')
+  expect(problems).toEqual([])
+  expect(requests.filter(url => !url.startsWith('http://127.0.0.1:4177/dead-route/'))).toEqual([])
+})
+
+test('R5–R7 • smoke • repair without ping, relock, reopen and replay', async ({ page }) => {
+  await boot(page)
+  await page.keyboard.press('h')
+  await expect(page.locator('#message')).toHaveText('Compare the address on the rack with the controller address. Which one shares your /24?')
+  await page.locator('#hint').click()
+  await expect(page.locator('#message')).toContainText('Check which next hop ip route uses')
+  await page.keyboard.press('Escape')
+  await approachConsole(page)
+  await openTerminal(page)
+  await page.locator('#console-hint').click()
+  await expect(page.locator('#terminal-hint')).toContainText(repair)
+  await expect(page.locator('#terminal .signal')).toHaveText('OFFLINE')
+  await submit(page, repair)
+  await expect(page.locator('#terminal .signal')).toHaveText('ONLINE')
+  await submit(page, 'ip route replace default via 192.168.10.254')
+  await expect(page.locator('#terminal .signal')).toHaveText('OFFLINE')
+  await closeTerminal(page)
+  await blockedExit(page)
+  await walk(page, 'a', 2112)
+  await openTerminal(page)
+  await submit(page, repair)
+  await closeTerminal(page)
+  await finish(page)
+  await page.keyboard.press('h')
+  await expect(page.locator('#notice-label')).toHaveText('Hint 1 / 3')
+  await page.keyboard.press('Escape')
+  await approachConsole(page)
+  await openTerminal(page)
+  await submit(page, repair)
+  await page.reload()
+  await page.clock.runFor(150)
+  await expect(page.locator('footer .signal')).toHaveText('OFFLINE')
+  await expect(page.locator('#terminal')).toBeHidden()
+  await expect(page.locator('#prompt')).toBeHidden()
+})
+
+test('R3–R4 • markup, input bounds, history, clear and scrollback', async ({ page }) => {
+  await boot(page)
+  await approachConsole(page)
+  await openTerminal(page)
+  const log = page.getByRole('log')
+  const payload = '<img src="x" onerror="alert(1)">'
+  await submit(page, payload)
+  await expect(log).toContainText(payload)
+  await expect(log.locator('img')).toHaveCount(0)
+  await submit(page, repair.padEnd(257))
+  await expect(log).toContainText('exceeds 256 UTF-8 bytes')
+  await expect(page.locator('#terminal .signal')).toHaveText('OFFLINE')
+  await submit(page, 'é'.repeat(129))
+  await expect(log.locator('.rejected').last()).toContainText('exceeds 256')
+  await submit(page, repair.padEnd(256))
+  await expect(page.locator('#terminal .signal')).toHaveText('ONLINE')
+  await submit(page, 'clear')
+  await expect(log).toBeEmpty()
+  await expect(page.locator('#terminal .signal')).toHaveText('ONLINE')
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('#command')).toHaveValue('clear')
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('#command')).toHaveValue(repair.padEnd(256))
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('#command')).toHaveValue('')
+  for (let i = 1; i <= 51; i++) await submit(page, 'ping 192.168.10.' + i)
+  await expect(log.locator('div')).toHaveCount(100)
+  await expect(log.locator('div').first()).toHaveText('$ ping 192.168.10.2')
+  await closeTerminal(page)
+  await openTerminal(page)
+  await expect(log.locator('div').first()).toHaveText('$ ping 192.168.10.2')
+})
+
+test('R1 • normalized diagonals, walls and clearing held keys on blur', async ({ page }) => {
+  await boot(page)
+  const start = await position(page)
+  await page.keyboard.down('w')
+  await page.keyboard.down('d')
+  await page.clock.runFor(608)
+  await page.keyboard.up('w')
+  await page.keyboard.up('d')
+  await page.clock.runFor(64)
+  const diagonal = await position(page)
+  const distance = Math.hypot(diagonal.x - start.x, diagonal.y - start.y)
+  expect(distance).toBeGreaterThan(47)
+  expect(distance).toBeLessThan(56)
+  await walk(page, 's', 1616)
+  const boundary = await position(page)
+  expect(boundary.y).toBeLessThan(232)
+  await walk(page, 's', 640)
+  expect(await position(page)).toEqual(boundary)
+  await page.keyboard.down('w')
+  await page.clock.runFor(320)
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await page.clock.runFor(64)
+  const stopped = await position(page)
+  await page.clock.runFor(512)
+  expect(await position(page)).toEqual(stopped)
+  await page.keyboard.up('w')
+})
+
+test('missing WASM gives a readable startup error', async ({ page }) => {
+  await page.route('**/dead-route/game.wasm', route => route.fulfill({ status: 404 }))
+  await page.goto('./')
+  await expect(page.getByRole('alert')).toContainText('Unable to start the relay')
+  await expect(page.getByRole('alert')).toContainText('game.wasm (HTTP 404)')
+  await expect(page.locator('canvas')).toHaveCount(0)
+})
