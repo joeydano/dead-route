@@ -1,0 +1,269 @@
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource/ibm-plex-mono/latin-500.css";
+
+:root {
+  color-scheme: dark;
+  --amber: #ffae4c;
+  --mint: #74f5ce;
+  --paper: #e8eef1;
+  --muted: #a2b1bf;
+  --line: #303d4d;
+  --mono: "IBM Plex Mono", monospace;
+  font: 500 16px "Space Grotesk Variable", system-ui, sans-serif;
+  color: var(--paper);
+  background: #080d14;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 42%, #162738a1, transparent 70%),
+    linear-gradient(90deg, #6999c406 1px, transparent 1px) 50% 50% / 28px 28px,
+    linear-gradient(#6999c406 1px, transparent 1px) 50% 50% / 28px 28px, #080d14;
+}
+main {
+  width: min(992px, calc(100vw - 32px), max(760px, (100dvh - 144px) * 496 / 264));
+  margin: auto;
+}
+@media (min-width: 1520px) and (min-height: 954px) {
+  main { width: 1488px }
+}
+:fullscreen main { width: min(100vw - 32px, (100dvh - 144px) * 496 / 264) }
+header, footer, nav, button, #controls, #controls span, .eyebrow, .panel-head, .panel-foot, .console-info, .link-status {
+  display: flex;
+  align-items: center;
+}
+header { gap: clamp(18px, 3vw, 46px); padding: 0 0 23px }
+h1, h2, p { margin: 0 }
+h1 svg { display: block; width: 180px; height: 21px }
+.subtitle, .eyebrow, .signal, .link-status, kbd, .panel-foot, .console-info, #terminal-hint {
+  font: 500 12px/1.4 var(--mono);
+}
+.subtitle { margin-top: 7px; color: var(--muted); letter-spacing: 1.1px; font-size: 11px }
+.subtitle b { color: var(--amber); font-weight: 500 }
+.subtitle span { color: #52677a }
+.mission { padding-left: 26px; border-left: 1px solid var(--line) }
+.eyebrow {
+  gap: 9px;
+  color: var(--amber);
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 1.65px;
+}
+.diamond { display: inline-block; width: 8px; height: 8px; border: 2px solid; transform: rotate(45deg); margin-left: 2px }
+#objective { margin-top: 4px; font-size: 17px; font-weight: 600 }
+nav { margin-left: auto; gap: 10px }
+button {
+  justify-content: center;
+  gap: 9px;
+  cursor: pointer;
+  font: 600 15px/1 "Space Grotesk Variable", sans-serif;
+  min-height: 40px;
+  padding: 0 13px;
+  background: #101924;
+  color: var(--paper);
+  border: 1px solid #344352;
+  border-radius: 5px;
+  transition: color 100ms, border-color 100ms, background 100ms;
+}
+button:hover { color: #fff; border-color: #7c91a4; background: #182838 }
+button:active { background: #26354b }
+button:disabled { opacity: .55; cursor: wait }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px }
+.icon { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+#hint .icon { color: var(--amber) }
+#fullscreen { width: 40px; padding: 0; color: #bfcedc }
+kbd {
+  color: #c2d0df;
+  display: inline-grid;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  place-items: center;
+  border: 1px solid #37475b;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #16202c;
+}
+nav kbd { min-width: 20px; height: 20px; font-size: 11px; padding: 0; color: var(--muted) }
+#room {
+  position: relative;
+  aspect-ratio: 496/264;
+  background: #060b15;
+  box-shadow: 0 0 0 2px #050812, 0 0 0 3px #304252, 0 14px 52px #0007;
+  outline: none;
+  isolation: isolate;
+}
+#canvas, #startup { position: absolute; inset: 0 }
+#canvas canvas { display: block; image-rendering: pixelated }
+#startup { display: grid; place-items: center; padding: 30px; color: var(--amber); font: 15px var(--mono) }
+#prompt {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  background: #070e18f5;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 6px 11px 6px 6px;
+  border: 1px solid #eeb169;
+  box-shadow: 0 3px #040912a0;
+  border-radius: 4px;
+  pointer-events: none;
+}
+#prompt kbd { background: var(--amber); color: #231507; border: none; margin-right: 4px }
+#notice {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  bottom: 4%;
+  left: 50%;
+  max-width: 82%;
+  transform: translateX(-50%);
+  width: max-content;
+  background: #0a121ef7;
+  padding: 14px 16px 14px 20px;
+  border: 1px solid #44576b;
+  border-left: 3px solid var(--amber);
+  border-radius: 4px;
+  box-shadow: 0 8px 20px #02060e6b;
+}
+#message { margin-top: 4px; font-size: 16px }
+#dismiss { font-size: 22px; color: var(--muted); min-height: 32px; width: 32px; padding: 0 }
+footer { justify-content: space-between; padding-top: 22px; color: var(--muted); font-size: 14px }
+#controls { gap: 26px }
+#controls span { gap: 3px }
+#controls kbd:last-of-type { margin-right: 5px }
+#controls i { font-style: normal; margin: 0 5px; color: #8294a7 }
+.link-status { gap: 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px }
+.signal { color: #ff7465; letter-spacing: 1px; white-space: nowrap }
+.signal::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 8px 1px 0; background: currentColor; box-shadow: 0 0 9px currentColor }
+.online .signal, .online .mission .eyebrow { color: var(--mint) }
+
+/* The terminal remains a native dialog. Browser selection and editing stay intact. */
+dialog {
+  margin: auto;
+  width: min(660px, 94vw);
+  max-height: 94dvh;
+  padding: 0;
+  background: #0c1520;
+  color: var(--paper);
+  border: 1px solid #495868;
+  border-radius: 7px;
+  box-shadow: 0 26px 90px #010711a6, 0 0 0 4px #060c14c9;
+}
+dialog::backdrop { background: #010712ac }
+.panel-head, .panel-foot, .console-info { justify-content: space-between }
+.panel-head { padding: 15px 20px; background: #14212e; border-bottom: 1px solid var(--line) }
+.panel-head h2 { font-size: 20px; display: flex; align-items: center; gap: 12px }
+.glyph { font: 500 22px var(--mono); color: var(--amber) }
+.panel-head button, .panel-foot button {
+  background: transparent;
+  border: 0;
+  min-height: 30px;
+  font-size: 14px;
+  color: var(--muted);
+  padding: 0 2px 0 7px;
+}
+.console-info { padding: 12px 22px; color: var(--muted); font-size: 13px }
+.console-info strong { color: var(--paper); margin-left: 5px; font-weight: inherit }
+.screen {
+  background: #090f16;
+  border-block: 1px solid var(--line);
+  font: 500 15px/1.55 var(--mono);
+  color: #ffbd6d;
+}
+#transcript {
+  height: min(36dvh, 330px);
+  scrollbar-width: thin;
+  scrollbar-color: #344255 transparent;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 16px 22px 10px;
+  outline-offset: -3px;
+}
+#transcript .intro { color: #b7c8d3; margin-bottom: 10px }
+#transcript .entered { color: #fff3dc; padding-top: 8px }
+#transcript :is(.rejected, .unreachable) { color: #ff9484 }
+#command-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid #2e3841;
+  background: #101921;
+}
+#command-form:focus-within { box-shadow: inset 3px 0 var(--amber) }
+#command-form label { white-space: nowrap }
+#command-form label span { color: #ffe2a3 }
+#command {
+  font: inherit;
+  flex: 1;
+  background: transparent;
+  color: #fff5e0;
+  min-width: 0;
+  outline: 0;
+  border: 0;
+  padding: 0;
+  caret-color: var(--amber);
+}
+#command-form button {
+  background: #28231e;
+  color: #ffcb8a;
+  border-color: #725339;
+  font: 500 13px var(--mono);
+  min-height: 32px;
+  padding: 0 10px;
+}
+#command-form button:hover { background: #45362c }
+#terminal-hint { background: #29231d; color: #ffd188; padding: 12px 22px; font-size: 14px; line-height: 1.5 }
+.panel-foot { color: var(--muted); padding: 8px 22px }
+.panel-foot button { font-size: 14px; color: #ffd091 }
+.panel-head button:hover, .panel-foot button:hover { color: #fff }
+#ending {
+  width: min(516px, 92vw);
+  padding: 34px 36px;
+  border-top: 3px solid var(--mint);
+  background: linear-gradient(135deg,#10272c,#0e1924 58%);
+}
+#ending .eyebrow { color: var(--mint) }
+#ending h2 { font-size: 40px; letter-spacing: -1.4px; margin: 10px 0 12px }
+#ending p { color: #cad8e1; line-height: 1.65; font-size: 17px }
+#replay { margin-top: 26px; background: var(--mint); color: #08251f; padding: 0 20px; min-height: 44px }
+#replay:hover { background: #adffdf }
+#replay:focus-visible { outline-color: var(--mint) }
+#replay span { font: 20px var(--mono) }
+@media (max-width: 910px), (max-height: 590px) {
+  header { gap: 16px; padding-bottom: 14px }
+  h1 svg { width: 138px }
+  .subtitle { font-size: 9px; letter-spacing: .4px }
+  .mission { padding-left: 16px }
+  #objective { font-size: 14px }
+  #controls { gap: 14px }
+  #controls i, #controls i ~ kbd, nav kbd { display: none }
+  footer { padding-top: 14px }
+  #controls kbd:nth-child(4) { margin-right: 5px }
+  .panel-head, .panel-foot, .console-info { padding-block: 6px }
+}
+@media (max-width: 680px) {
+  header, footer { flex-wrap: wrap; gap: 10px }
+  .mission { border: 0; order: 1; width: 100%; padding-left: 0 }
+  .eyebrow, #controls, .link-status { font-size: 11px }
+  #message, #prompt, #notice, .screen { font-size: 12px }
+  #notice { padding: 7px; gap: 6px }
+  #prompt { left: 50% !important; top: 75% !important }
+  #controls { gap: 9px }
+  kbd { min-width: 16px; height: 20px; padding-inline: 3px; font-size: 11px }
+  .panel-head h2 { font-size: 15px }
+  .panel-head, #command-form, .console-info { padding-inline: 10px }
+  .console-info { font-size: 11px }
+}
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none }
+}

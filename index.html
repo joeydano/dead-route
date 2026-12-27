@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#080d14">
+    <link rel="icon" type="image/svg+xml" href="/mark.svg">
+    <title>Dead Route · The Silent Relay</title>
+  </head>
+  <body>
+    <main id="station" aria-label="Dead Route">
+      <header>
+        <div class="brand">
+          <h1>
+            <svg viewBox="0 0 60 7" role="img" aria-label="Dead Route" fill="currentColor" shape-rendering="crispEdges">
+              <path fill-rule="evenodd" d="M0 0h5v1h1v5H5v1H0zm2 1.5v4h2v-4z M7 0h5.5v1.5H9v1.2h3v1.5H9v1.3h3.5V7H7z M14 0h4v1h1v6h-2V5h-2v2h-2V1h1zm1 1.5v2h2v-2z M20 0h5v1h1v5h-1v1h-5zm2 1.5v4h2v-4z"/>
+              <path fill="#ffab45" fill-rule="evenodd" d="M29 0h5v1h1v3h-1v1h1v2h-2V5h-1V4h-1v3h-2zm2 1.5V3h2V1.5z M37 0h4v1h1v5h-1v1h-4V6h-1V1h1zm1 1.5v4h2v-4z M43 0h2v5.5h2V0h2v6h-1v1h-4V6h-1z M50 0h5v1.5h-1.5V7h-2V1.5H50z M56 0h4v1.5h-2.3v1.2H60v1.5h-2.3v1.3H60V7h-4z"/>
+            </svg>
+          </h1>
+          <div class="subtitle"><b>01</b> <span>//</span> THE SILENT RELAY</div>
+        </div>
+        <div class="mission">
+          <div class="eyebrow"><i class="diamond"></i> Objective</div>
+          <div id="objective" aria-live="polite">Restore contact with the door controller</div>
+        </div>
+        <nav aria-label="Room controls">
+          <button id="hint" aria-keyshortcuts="H" disabled>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18c0-5-4-4-4-10a7 7 0 1 1 14 0c0 6-4 5-4 10zm1 4h4m-2-4v-6m-2-2 2 2 2-2"/></svg>
+            Hint <kbd>H</kbd>
+          </button>
+          <button id="fullscreen" aria-label="Enter fullscreen" title="Fullscreen">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+          </button>
+        </nav>
+      </header>
+      <section id="room" aria-label="Relay station" tabindex="0" aria-describedby="controls">
+        <div id="canvas" aria-hidden="true"></div>
+        <div id="startup" role="status">Starting relay…</div>
+        <div id="prompt" hidden><kbd>E</kbd> <span></span></div>
+        <aside id="notice" hidden>
+          <div>
+            <div class="eyebrow" id="notice-label"></div>
+            <p id="message" role="status"></p>
+          </div>
+          <button id="dismiss" aria-label="Dismiss">×</button>
+        </aside>
+      </section>
+      <footer>
+        <div id="controls" aria-label="Keyboard controls">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><i>or</i><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> Move</span>
+          <span><kbd>E</kbd> Interact</span>
+          <span><kbd>Esc</kbd> Close</span>
+        </div>
+        <div class="link-status" role="status">Controller <b class="signal">OFFLINE</b></div>
+      </footer>
+      <dialog id="terminal" aria-labelledby="console-title">
+        <div class="panel-head">
+          <h2 id="console-title"><span class="glyph">&gt;_</span> Maintenance console</h2>
+          <button id="disconnect" aria-label="Close terminal">Close <kbd>Esc</kbd></button>
+        </div>
+        <div class="console-info">
+          <span>Controller <strong>192.168.20.15</strong></span>
+          <b class="signal">OFFLINE</b>
+        </div>
+        <div class="screen">
+          <div id="transcript" role="log" aria-label="Terminal output" tabindex="0"></div>
+          <form id="command-form" autocomplete="off">
+            <label for="command">relay-01 <span>$</span></label>
+            <input id="command" aria-label="Command" type="text" autofocus autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off">
+            <button type="submit" aria-label="Submit command">Enter ↵</button>
+          </form>
+        </div>
+        <p id="terminal-hint" role="status" hidden></p>
+        <div class="panel-foot">
+          <span>↑ ↓ History</span>
+          <button id="console-hint">Hint</button>
+        </div>
+      </dialog>
+      <dialog id="ending" aria-labelledby="end-title">
+        <div class="eyebrow"><i class="diamond"></i> 01 &nbsp; // &nbsp; The Silent Relay</div>
+        <h2 id="end-title">Relay restored</h2>
+        <p>The console could reach the router directly because both were on 192.168.10.0/24. Traffic to 192.168.20.15 needed a gateway. The old gateway never answered. The router at 192.168.10.1 forwarded the request and the controller had a route back.</p>
+        <button id="replay" autofocus>Replay <span aria-hidden="true">↻</span></button>
+      </dialog>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
