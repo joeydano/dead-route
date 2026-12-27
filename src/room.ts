@@ -60,7 +60,7 @@ export class RelayRoom extends Phaser.Scene {
     this.art.move(x, y, dx, dy)
     let target = nearby(x, y)
     if (target === 'door' && !this.lock.active) target = undefined
-    this.ui.setTarget(target)
+    this.ui.setTarget(target, y)
     this.art.animate(time, target)
     if (x >= EXIT_X && !this.lock.active) this.apply(this.sim.cross())
   }

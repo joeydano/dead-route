@@ -32,8 +32,12 @@ export function consoleTexture(online: boolean) {
   p.rect(27, 14, 35, 21, '#121521')
   p.rect(29, 15, 31, 19, '#100e18')
   p.shade(29, 16, 31, 16, online ? '#163831' : '#60341d', '#171118')
-  p.label(34, 19, '>_', light, 2)
-  p.rect(48, 27, 6, 2, light)
+  if (online) {
+    p.label(33, 22, 'ONLINE', light)
+  } else {
+    p.label(34, 19, '>_', light, 2)
+    p.rect(48, 27, 6, 2, light)
+  }
   for (let i = 16; i < 34; i += 2) p.rect(29, i, 31, 1, '#070c191f')
   p.rect(56, 36, 4, 1, light)
   p.glow(44, 24, 29, 21, glow)

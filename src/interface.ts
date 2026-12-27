@@ -30,6 +30,7 @@ export class Interface {
   private cursor = 0
   private draft = ''
   private hintIndex = 0
+  private showingClue = false
   private target?: Target
   private actions: Actions
 
@@ -83,10 +84,12 @@ export class Interface {
   private reset() {
     this.stop()
     this.hintIndex = this.cursor = this.history.length = 0
+    this.showingClue = false
     this.draft = this.input.value = ''
     this.notice.hidden = get('terminal-hint').hidden = true
     this.setTarget(undefined)
     this.log.replaceChildren()
+    this.append('The door shares this console’s network settings.\nTraffic to other networks uses the default gateway.', 'intro')
     this.append('Type help for available commands.', 'intro')
   }
 
@@ -129,8 +132,10 @@ export class Interface {
     }
   }
 
-  setTarget(target?: Target) {
+  setTarget(target?: Target, yPosition = 0) {
+    if (!this.notice.hidden) this.notice.classList.toggle('overhead', yPosition > 181)
     if (this.target === target) return
+    if (this.showingClue) this.notice.hidden = true
     this.target = target
     this.prompt.hidden = !target
     if (!target) return
@@ -148,9 +153,11 @@ export class Interface {
       this.input.focus()
       this.log.scrollTop = this.log.scrollHeight
     } else if (target === 'rack') {
-      this.showNotice('Router rack', 'LAN router · 192.168.10.1/24')
+      this.showNotice('Router rack', 'LAN router · 192.168.10.1/24',
+        'On a /24, addresses with the same first three numbers are on the same network.')
     } else {
-      this.showNotice('Security door', 'Authorization offline · controller 192.168.20.15')
+      this.showNotice('Security door', 'Authorization offline · controller 192.168.20.15',
+        'Check the route to this address at the maintenance console.')
     }
   }
 
@@ -166,10 +173,12 @@ export class Interface {
     } else this.showNotice(label, hints[index]!)
   }
 
-  private showNotice(label: string, message: string) {
+  private showNotice(label: string, message: string, detail = '') {
+    this.showingClue = !!detail
     this.notice.hidden = false
     get('notice-label').textContent = label
     get('message').textContent = message
+    get('detail').textContent = detail
   }
 
   private dismiss() {
@@ -213,13 +222,16 @@ export class Interface {
   }
 
   render(state: Snapshot) {
-    get('station').classList.toggle('online', state.unlocked)
-    document.querySelectorAll('.signal').forEach(el => {
-      el.textContent = state.unlocked ? 'ONLINE' : 'OFFLINE'
-    })
-    get('objective').textContent = state.unlocked
-      ? 'Walk through the open security door'
-      : 'Restore contact with the door controller'
+    const station = get('station')
+    if (station.classList.contains('online') !== state.unlocked) {
+      station.classList.toggle('online', state.unlocked)
+      document.querySelectorAll('.signal').forEach(el => {
+        el.textContent = state.unlocked ? 'ONLINE' : 'OFFLINE'
+      })
+      get('objective').textContent = state.unlocked
+        ? 'Walk through the open security door'
+        : 'Restore contact with the door controller'
+    }
     if (state.kind === 'won') {
       this.stop()
       this.notice.hidden = true

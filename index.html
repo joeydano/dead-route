@@ -36,11 +36,12 @@
       <section id="room" aria-label="Relay station" tabindex="0" aria-describedby="controls">
         <div id="canvas" aria-hidden="true"></div>
         <div id="startup" role="status">Starting relay…</div>
-        <div id="prompt" hidden><kbd>E</kbd> <span></span></div>
+        <div id="prompt" role="status" hidden><kbd>E</kbd> <span></span></div>
         <aside id="notice" hidden>
           <div>
             <div class="eyebrow" id="notice-label"></div>
             <p id="message" role="status"></p>
+            <p id="detail"></p>
           </div>
           <button id="dismiss" aria-label="Dismiss">×</button>
         </aside>
@@ -79,6 +80,11 @@
       <dialog id="ending" aria-labelledby="end-title">
         <div class="eyebrow"><i class="diamond"></i> 01 &nbsp; // &nbsp; The Silent Relay</div>
         <h2 id="end-title">Relay restored</h2>
+        <ol id="route" aria-label="Request and reply">
+          <li>Console <span>192.168.10.20</span></li>
+          <li>Router <span>192.168.10.1</span></li>
+          <li>Controller <span>192.168.20.15</span></li>
+        </ol>
         <p>The console could reach the router directly because both were on 192.168.10.0/24. Traffic to 192.168.20.15 needed a gateway. The old gateway never answered. The router at 192.168.10.1 forwarded the request and the controller had a route back.</p>
         <button id="replay" autofocus>Replay <span aria-hidden="true">↻</span></button>
       </dialog>

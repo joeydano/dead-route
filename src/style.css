@@ -133,7 +133,9 @@ nav kbd { min-width: 20px; height: 20px; font-size: 11px; padding: 0; color: var
   border-radius: 4px;
   box-shadow: 0 8px 20px #02060e6b;
 }
+#notice.overhead { top: 4%; bottom: auto }
 #message { margin-top: 4px; font-size: 16px }
+#detail:not(:empty) { font-size: 14px; color: #bbc9d6; margin-top: 6px }
 #dismiss { font-size: 22px; color: var(--muted); min-height: 32px; width: 32px; padding: 0 }
 footer { justify-content: space-between; padding-top: 22px; color: var(--muted); font-size: 14px }
 #controls { gap: 26px }
@@ -227,7 +229,7 @@ dialog::backdrop { background: #010712ac }
 .panel-foot button { font-size: 14px; color: #ffd091 }
 .panel-head button:hover, .panel-foot button:hover { color: #fff }
 #ending {
-  width: min(516px, 92vw);
+  width: min(550px, 92vw);
   padding: 34px 36px;
   border-top: 3px solid var(--mint);
   background: linear-gradient(135deg,#10272c,#0e1924 58%);
@@ -235,6 +237,28 @@ dialog::backdrop { background: #010712ac }
 #ending .eyebrow { color: var(--mint) }
 #ending h2 { font-size: 40px; letter-spacing: -1.4px; margin: 10px 0 12px }
 #ending p { color: #cad8e1; line-height: 1.65; font-size: 17px }
+#route {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 0;
+  margin: 18px 0;
+  border-block: 1px solid #30444a;
+  list-style: none;
+  font-size: 14px;
+  text-align: center;
+}
+#route li { position: relative; width: 26% }
+#route span { display: block; margin-top: 4px; color: var(--mint); font: 13px var(--mono) }
+#route li + li::before {
+  content: '⇄';
+  position: absolute;
+  left: -21%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: #78b1ad;
+  font: 24px/1 sans-serif;
+}
 #replay { margin-top: 26px; background: var(--mint); color: #08251f; padding: 0 20px; min-height: 44px }
 #replay:hover { background: #adffdf }
 #replay:focus-visible { outline-color: var(--mint) }
@@ -263,6 +287,10 @@ dialog::backdrop { background: #010712ac }
   .panel-head h2 { font-size: 15px }
   .panel-head, #command-form, .console-info { padding-inline: 10px }
   .console-info { font-size: 11px }
+  #ending { padding: 18px }
+  #ending p { font-size: 14px }
+  #route span { font-size: min(2.5vw, 12px) }
+  #route li + li::before { font-size: 15px }
 }
 @media (prefers-reduced-motion: reduce) {
   button { transition: none }
