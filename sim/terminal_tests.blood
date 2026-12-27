@@ -1,0 +1,96 @@
+namespace game
+
+priv fn submit(mut state: State, text: str) -> Reply {
+    act(station(), mut state, 1, text)
+}
+
+test "commands tolerate whitespace and report the active configuration" {
+    let state = initial(station())
+    let before = state
+    assert submit(mut state, "  ip  addr\t").text == "eth0  UP\n  inet 192.168.10.20/24"
+    assert submit(mut state, "ip route").text == "192.168.10.0/24 dev eth0 scope link\ndefault via 192.168.10.254 dev eth0"
+    assert submit(mut state, "ping 192.168.10.1").text == "Reply from 192.168.10.1."
+    assert submit(mut state, "ping 192.168.20.15").kind == .Unreachable
+    assert submit(mut state, "clear").kind == .Clear
+    assert submit(mut state, "help").text.len() > 0
+    assert state == before
+}
+
+test "unused next hop, repair, relock and win exactly once" {
+    let net = station()
+    let state = initial(net)
+    assert !state.unlocked && !state.completed
+    assert act(net, mut state, 2, "").kind != .Won
+    assert !state.completed
+    assert submit(mut state, "ip route replace default via 192.168.10.99").kind == .Line
+    assert state.gateway.host == 99 && !state.unlocked
+    assert submit(mut state, "ping 192.168.20.15").kind == .Unreachable
+    let repair = " ip  route replace\tdefault via 192.168.10.1 "
+    assert submit(mut state, repair).kind == .Line
+    assert state.unlocked && !state.completed
+    assert submit(mut state, "ip route").text == "192.168.10.0/24 dev eth0 scope link\ndefault via 192.168.10.1 dev eth0"
+    assert submit(mut state, "ping 192.168.20.15").text == "Reply from 192.168.20.15."
+    assert submit(mut state, "ip route replace default via 192.168.10.254").kind == .Line
+    assert !state.unlocked
+    assert act(net, mut state, 2, "").kind != .Won
+    assert submit(mut state, repair).kind == .Line
+    assert act(net, mut state, 2, "").kind == .Won
+    assert state.completed
+    assert act(net, mut state, 2, "").kind != .Won
+    let _ = act(net, mut state, 0, "")
+    assert state == initial(net)
+}
+
+test "invalid edits leave a repaired station unchanged" {
+    let state = initial(station())
+    let _ = submit(mut state, "ip route replace default via 192.168.10.1")
+    let repaired = state
+    for bad in ["192.168.10.0", "192.168.10.255", "192.168.10.20", "192.168.20.1",
+                "192.168.10.256", "192.168.10.", "192.168.10.0x1", "gateway",
+                "192.168.10.99 dev eth0", "192.168.10.99; help", "192.168.10.99 && clear"] {
+        let reply = submit(mut state, "ip route replace default via $bad")
+        assert reply.kind == .Rejected
+        assert reply.text.len() > 0
+        assert state == repaired
+    }
+    for text in ["", " ", "ping host", "ping", "ip", "ip route add", "ip route extra",
+                 "help x", "clear x", "ping 192.168.10.1 x", "<b>text</b>"] {
+        assert submit(mut state, text).kind == .Rejected
+        assert state == repaired
+    }
+}
+
+test "invalid UTF-8 and overlong commands cannot mutate state" {
+    let state = initial(station())
+    let bad: [u8; 2] = [0xc0, 0xaf]
+    assert act(station(), mut state, 1, bad).kind == .Rejected
+    let padded = "ip route replace default via 192.168.10.1"
+    while padded.len() < 256 { padded.push(" ") }
+    padded.push(" ")
+    assert submit(mut state, padded).kind == .Rejected
+    assert state == initial(station())
+}
+
+test "a short frame cannot partially commit a valid edit" {
+    let small: [u8; 4] = [254, 0, 0, 0]
+    assert step(1, "ip route replace default via 192.168.10.1", mut small) == 0
+    assert small[0] == 254 && small[1] == 0
+    let tiny: [u8; 3] = [0; 3]
+    assert step(0, "", mut tiny) == 0
+}
+
+test "only usable unicast hosts are accepted and only the LAN router forwards" {
+    let net = station()
+    for host in 0..256 {
+        let state = initial(net)
+        let reply = submit(mut state, "ip route replace default via 192.168.10.$host")
+        if host == 0 || host == 255 || host == net.client.host.to_u64() {
+            assert reply.kind == .Rejected
+            assert state == initial(net)
+        } else {
+            assert reply.kind == .Line
+            assert state.gateway.host == host.to_u8()
+            assert state.unlocked == (host == net.router.host.to_u64())
+        }
+    }
+}

@@ -18,3 +18,27 @@ blood build bridge.root -o probe.wasm --emit cdylib --target wasm32-unknown-unkn
 Clang and wasm-ld 23.1.8 produced a module with zero imports. The root calls the second export in a reachable branch to retain it. The exports were `memory`, `__wasm_call_ctors`, `blood_alloc`, `blood_free`, `__blood_last_trap_ptr`, `bridge_root` and `bridge_echo`. Chromium 161 returned 47 for input 5 and 27 for 49. It echoed multibyte input after decoding and adding a prefix, accepted exactly 256 bytes after forced memory growth, rejected 257 bytes and an undersized output, and reported HTTP 404 for a missing module.
 
 Call constructors once. Allocate host scratch through `blood_alloc(bytes, 16)`, read the wasm32 pointer as unsigned and pair it with `blood_free(pointer, bytes)`. Each slice parameter consumes a pointer and byte count. Provide disjoint regions for shared and mutable slices. The probe owns one 544-byte block split in half until its final call. Blood only borrows the slices. Recreate JS views after every potential memory growth and decode only a checked returned length. The probe stays out of the release.
+
+## Relay interface
+
+`workspace.blood` pins the toolchain for three members. A native test host depending on the simulation must be a member of their common workspace. The compiler rejected a direct sibling path without it. The host alone has a Stdio capability. The game needs none. The release build from `sim/` is
+
+```sh
+blood build game.root -o ../public/game.wasm --emit cdylib --target wasm32-unknown-unknown
+```
+
+The single game export is `relay_step(action, inputPointer, inputBytes, framePointer, capacity) -> usedBytes`. Reset (0), submit (1) and cross (2) return the same frame format. A zero return signals insufficient capacity. The game commits the state only when the entire response fits.
+
+| Offset in frame | Blood-owned value |
+| --- | --- |
+| 0 | Current gateway’s last octet on the fixed /24 |
+| 1 | Door authorization, 0 or 1 |
+| 2 | Mission complete, 0 or 1 |
+| 3 | Normal line (0), rejected input (1), clear display (2), unreachable (3), first completion (4) |
+| 4 through usedBytes − 1 | UTF-8 output, no terminator |
+
+The adapter allocates 1,296 bytes once per instance. The first 257 bytes are input, followed by alignment padding. The 1,024-byte frame starts at offset 272. Length 257 always means reject, even when the next character spans the limit. Blood checks length before decoding. Only the header persists logically. After each synchronous call the adapter copies observable values into JS and reacquires memory views as needed. Replay sends reset on the same allocation. Scene teardown releases the allocation.
+
+## Test host note
+
+On this Linux host Node 24.21.0’s `execFileSync` with `input: Buffer.alloc(3)` timed out waiting for the native runner to finish reading stdin. A regular file worked. The parity test uses asynchronous `execFile` with explicit `stdin.end(wire)` and a timeout. No compiler defect established.

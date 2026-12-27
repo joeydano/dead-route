@@ -4,6 +4,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { delimiter, resolve } from 'node:path'
 
 const tools = resolve('.tools')
+mkdirSync(tools, { recursive: true })
 const env = { ...process.env }
 const prepend = (name, dir) => {
   if (existsSync(dir)) env[name] = [dir, env[name]].filter(Boolean).join(delimiter)

@@ -1,0 +1,88 @@
+namespace game
+
+@derive(Copy, Eq, Show)
+priv struct State {
+    gateway: Ip
+    unlocked: bool
+    completed: bool
+}
+
+priv fn initial(net: Station) -> State {
+    State {
+        gateway: net.old_gateway,
+        unlocked: authorized(net, net.old_gateway),
+        completed: false,
+    }
+}
+
+@derive(Copy, Eq, Show)
+priv enum Kind { Line, Rejected, Clear, Unreachable, Won }
+
+priv struct Reply {
+    kind: Kind = .Line
+    text: str = ""
+}
+
+priv fn reject(reason: str) -> Reply { Reply { kind: .Rejected, text: reason.clone() } }
+
+priv fn ping(net: Station, state: State, target: Ip) -> Reply {
+    let route = path(net, state.gateway, target)
+    if route is .Direct | .Routed {
+        return Reply { text: "Reply from ${address(target)}." }
+    }
+    let why = match route {
+        .NoLocalHost => "No device answers at that address on the local network.",
+        .NoGateway => "Next hop ${address(state.gateway)} does not answer on eth0.",
+        .NoForwarding => "The router is not forwarding packets.",
+        .NoReturn => "The controller has no route back to this station.",
+        _ => "The router cannot reach that device.",
+    }
+    Reply { kind: .Unreachable, text: "No reply from ${address(target)}.\n$why" }
+}
+
+priv fn replace_gateway(net: Station, mut state: State, gateway: Ip) -> Reply {
+    if !connected(net.client, gateway) {
+        return reject("Choose a gateway on ${address(Ip { host: 0, ..net.client })}/24.")
+    }
+    if gateway.host == 0 || gateway.host == 255 {
+        return reject("Network and broadcast addresses cannot be gateways. Use a host from .1 to .254.")
+    }
+    if gateway == net.client {
+        return reject("That is this station's address. Choose a different host on the LAN.")
+    }
+
+    state.gateway = gateway
+    state.unlocked = authorized(net, gateway)
+    let status = if state.unlocked { "Controller online. Door unlocked." }
+                 else { "Controller unreachable. Door locked." }
+    Reply { text: "Default route via ${address(gateway)} dev eth0.\n$status" }
+}
+
+priv fn command(net: Station, mut state: State, input: str) -> Reply {
+    let words = std.text.split_whitespace(input)
+    let count = words.len()
+    if count == 1 && words[0] == "help" {
+        return Reply { text: "help  ·  Show these commands\nip addr  ·  View this station's address\nip route  ·  View connected and default routes\nping <IPv4>  ·  Send one simulated probe\nip route replace default via <IPv4>  ·  Change gateway\nclear  ·  Clear the display" }
+    }
+    if count == 1 && words[0] == "clear" { return Reply { kind: .Clear } }
+    if count == 2 && words[0] == "ip" {
+        if words[1] == "addr" {
+            return Reply { text: "eth0  UP\n  inet ${address(net.client)}/24" }
+        }
+        if words[1] == "route" {
+            let lan = Ip { host: 0, ..net.client }
+            return Reply { text: "${address(lan)}/24 dev eth0 scope link\ndefault via ${address(state.gateway)} dev eth0" }
+        }
+    }
+    let probe = count == 2 && words[0] == "ping"
+    let edit = count == 6 && words[0] == "ip" && words[1] == "route" &&
+        words[2] == "replace" && words[3] == "default" && words[4] == "via"
+    if probe || edit {
+        let .Some(ip) = parse_ip(words[count - 1]) else {
+            return reject("Use four decimal octets from 0 to 255, separated by dots.")
+        }
+        if probe { return ping(net, state, ip) }
+        return replace_gateway(net, mut state, ip)
+    }
+    reject("Unknown command or extra arguments. Type help for supported commands.")
+}

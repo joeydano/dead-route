@@ -1,0 +1,8 @@
+Package {
+    name: "game"
+    src: "."
+    entry: "game.root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["relay_step"] }
+}

@@ -1,0 +1,57 @@
+namespace game
+
+priv const HEADER: u64 = 4
+priv const MAX_COMMAND: u64 = 256
+
+priv fn flag(value: bool) -> u8 { if value { 1 } else { 0 } }
+
+priv fn act(net: Station, mut state: State, action: u32, input: [u8]) -> Reply {
+    if action == 0 {
+        state = initial(net)
+        return Reply {}
+    }
+    if state.completed { return Reply {} }
+    if action == 2 {
+        if state.unlocked {
+            state.completed = true
+            return Reply { kind: .Won }
+        }
+        return Reply {}
+    }
+    if action != 1 { return reject("Invalid action.") }
+    if input.len() > MAX_COMMAND {
+        return reject("Command exceeds 256 UTF-8 bytes. Shorten it and try again.")
+    }
+    let text = std.text.from_utf8_slice(input) catch {
+        std.Malformed { .. } => { return reject("Enter valid UTF-8 text.") },
+    }
+    command(net, mut state, text)
+}
+
+// The frame persists in Blood memory across calls. Only Blood writes its header.
+// On insufficient capacity return zero without committing any change.
+pub fn step(action: u32, input: [u8], mut frame: [u8]) -> u32 {
+    if frame.len() < HEADER { return 0 }
+    let net = station()
+    let state = State {
+        gateway: Ip { host: frame[0], ..net.client },
+        unlocked: frame[1] == 1,
+        completed: frame[2] == 1,
+    }
+    let reply = act(net, mut state, action, input)
+    let size = HEADER + reply.text.len()
+    if size > frame.len() { return 0 }
+    frame[0] = state.gateway.host
+    frame[1] = flag(state.unlocked)
+    frame[2] = flag(state.completed)
+    frame[3] = match reply.kind {
+        .Line => 0, .Rejected => 1, .Clear => 2, .Unreachable => 3, .Won => 4,
+    }
+    for i in 0..reply.text.len() { frame[HEADER + i] = std.text.byte(reply.text, i) }
+    size.to_u32()
+}
+
+@export("relay_step")
+pub fn root(action: u32, input: [u8], mut frame: [u8]) -> u32 {
+    step(action, input, mut frame)
+}

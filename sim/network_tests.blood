@@ -1,0 +1,40 @@
+namespace game
+
+test "IPv4 decimal octets only" {
+    let net = station()
+    assert parse_ip("192.168.10.20") == .Some(net.client)
+    assert parse_ip("0.1.254.255") is .Some(_)
+    for invalid in ["", ".1.2.3", "1..2.3", "1.2.3.", "0.1.2.3.4", "1.2.3",
+                    "0000.1.2.3", "256.2.3.4", "1.2.3.-1", "1.2.3.x", "1.2.3.４"] {
+        assert parse_ip(invalid) == .None
+    }
+}
+
+test "local delivery takes priority over the default" {
+    let net = station()
+    let absent = Ip { host: 99, ..net.client }
+    assert path(net, net.old_gateway, net.router) == .Direct
+    assert path(net, net.old_gateway, net.client) == .Direct
+    assert path(net, net.router, absent) == .NoLocalHost
+    assert path(net, net.old_gateway, net.controller) == .NoGateway
+    assert path(net, absent, net.controller) == .NoGateway
+    assert path(net, net.router, net.controller) == .Routed
+    assert path(net, net.router, net.uplink) == .Routed
+    assert path(net, net.router, Ip { host: 45, ..net.controller }) == .NoHost
+}
+
+test "forwarding, a return route and a healthy service are distinct requirements" {
+    let net = station()
+    assert authorized(net, net.router)
+    net.forwarding = false
+    assert path(net, net.router, net.controller) == .NoForwarding
+    assert !authorized(net, net.router)
+    net.forwarding = true
+    net.return_gateway = .None
+    assert path(net, net.router, net.controller) == .NoReturn
+    assert !authorized(net, net.router)
+    net.return_gateway = .Some(net.uplink)
+    net.service = false
+    assert path(net, net.router, net.controller) == .Routed
+    assert !authorized(net, net.router)
+}

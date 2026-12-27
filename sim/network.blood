@@ -1,0 +1,88 @@
+namespace game
+
+// All links in relay-01 are /24. An address is never a string comparison.
+@derive(Copy, Eq, Show)
+priv struct Ip {
+    a: u8
+    b: u8
+    c: u8
+    host: u8
+}
+
+priv fn parse_ip(input: str) -> Option<Ip> {
+    let bytes: [u8; 4] = [0; 4]
+    let part: u64 = 0
+    let digits: u64 = 0
+    let value: u64 = 0
+    for i in 0..input.len() {
+        let ch = std.text.byte(input, i)
+        if ch == '.' {
+            if digits == 0 || part == 3 { return .None }
+            bytes[part] = value.to_u8()
+            part += 1
+            digits = 0
+            value = 0
+        } else {
+            if ch < '0' || ch > '9' || digits == 3 { return .None }
+            value = value * 10 + (ch - '0').to_u64()
+            if value > 255 { return .None }
+            digits += 1
+        }
+    }
+    if part != 3 || digits == 0 { return .None }
+    .Some(Ip { a: bytes[0], b: bytes[1], c: bytes[2], host: value.to_u8() })
+}
+
+priv fn address(ip: Ip) -> str { "${ip.a}.${ip.b}.${ip.c}.${ip.host}" }
+
+priv fn connected(x: Ip, y: Ip) -> bool {
+    x.a == y.a && x.b == y.b && x.c == y.c
+}
+
+@derive(Copy)
+priv struct Station {
+    client: Ip
+    router: Ip
+    uplink: Ip
+    controller: Ip
+    old_gateway: Ip
+    return_gateway: Option<Ip>
+    forwarding: bool
+    service: bool
+}
+
+priv fn station() -> Station {
+    let client = Ip { a: 192, b: 168, c: 10, host: 20 }
+    let uplink = Ip { c: 20, host: 1, ..client }
+    Station {
+        client,
+        router: Ip { host: 1, ..client },
+        uplink,
+        controller: Ip { host: 15, ..uplink },
+        old_gateway: Ip { host: 254, ..client },
+        return_gateway: .Some(uplink),
+        forwarding: true,
+        service: true,
+    }
+}
+
+@derive(Copy, Eq, Show)
+priv enum Path { Direct, Routed, NoLocalHost, NoGateway, NoForwarding, NoHost, NoReturn }
+
+priv fn path(net: Station, gateway: Ip, target: Ip) -> Path {
+    // The connected route wins even while the default gateway is silent.
+    if connected(net.client, target) {
+        if target == net.client || target == net.router { return .Direct }
+        return .NoLocalHost
+    }
+    if gateway != net.router { return .NoGateway }
+    if target == net.uplink { return .Routed }
+    if !net.forwarding { return .NoForwarding }
+    if !connected(net.uplink, target) || target != net.controller { return .NoHost }
+    if net.return_gateway != .Some(net.uplink) { return .NoReturn }
+    .Routed
+}
+
+priv fn authorized(net: Station, gateway: Ip) -> bool {
+    net.service && path(net, gateway, net.controller) == .Routed
+}

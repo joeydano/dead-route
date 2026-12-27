@@ -1,0 +1,21 @@
+namespace runner
+
+// Test-only stream of (action, little-endian u16 byte count, command).
+// Return each exact Blood frame prefixed with its little-endian u16 length.
+pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let input = std.sys.Stdio.read_all_bytes(1048576)?
+    let reader = std.bytes.Reader.new(input)
+    let frame: [u8; 1024] = [0; 1024]
+    let out = std.bytes.Writer.new()
+    while reader.remaining() > 0 {
+        let .Some(action) = reader.u8() else { return 1 }
+        let .Some(size) = reader.u16_le() else { return 1 }
+        let .Some(command) = reader.take(size.to_u64()) else { return 1 }
+        let length = game.step(action.to_u32(), command, mut frame)
+        if length == 0 { return 2 }
+        out.push_u16_le(length.to_u16())
+        out.push_bytes(frame[..length.to_u64()])
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+    0
+}

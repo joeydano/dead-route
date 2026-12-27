@@ -18,6 +18,10 @@
   "scripts": {
     "blood": "node scripts/blood.mjs",
     "test:bridge": "node scripts/blood.mjs probe && PLAYWRIGHT_BROWSERS_PATH=0 node tests/bridge/check.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:wasm": "node scripts/blood.mjs wasm",
+    "test:native": "node scripts/blood.mjs test --engine native",
+    "test:parity": "npm run build:wasm && node scripts/blood.mjs build runner.main -o ../.tools/runner && node tests/parity.mjs",
+    "test": "npm run test:native && npm run test:parity && npm run typecheck"
   }
 }
