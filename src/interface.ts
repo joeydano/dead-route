@@ -1,4 +1,4 @@
-import { HEIGHT, TARGETS, WIDTH, type Target } from './layout.ts'
+import { DESK, HEIGHT, TARGETS, WIDTH, type Target } from './layout.ts'
 import { COMMAND_BYTES, type Snapshot } from './simulation.ts'
 
 const hints = [
@@ -32,6 +32,7 @@ export class Interface {
   private hintIndex = 0
   private showingClue = false
   private target?: Target
+  private behindConsole = false
   private actions: Actions
 
   constructor(actions: Actions) {
@@ -134,15 +135,17 @@ export class Interface {
 
   setTarget(target?: Target, yPosition = 0) {
     if (!this.notice.hidden) this.notice.classList.toggle('overhead', yPosition > 181)
-    if (this.target === target) return
+    const behindConsole = target === 'console' && yPosition < DESK[1] + 8
+    if (this.target === target && this.behindConsole === behindConsole) return
     if (this.showingClue) this.notice.hidden = true
     this.target = target
+    this.behindConsole = behindConsole
     this.prompt.hidden = !target
     if (!target) return
     const { x, y, label } = TARGETS[target]
     this.prompt.querySelector('span')!.textContent = label
     this.prompt.style.left = Math.min(88, x / WIDTH * 100) + '%'
-    this.prompt.style.top = (y / HEIGHT * 100) + '%'
+    this.prompt.style.top = ((behindConsole ? 54 : y) / HEIGHT * 100) + '%'
   }
 
   private inspect(target: Target) {

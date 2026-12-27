@@ -27,6 +27,8 @@ export class Simulation {
     if (typeof api.relay_step !== 'function') throw Error('Missing relay_step in game.wasm')
     this.execute = api.relay_step as typeof this.execute
     this.scratch = new Scratch(api, FRAME_OFFSET + FRAME_SIZE)
+    // Supply initialized bytes on the first call, even on a reused allocation.
+    this.scratch.view().fill(0)
     this.current = this.step(0)
   }
 

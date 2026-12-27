@@ -18,16 +18,16 @@ export const WALLS: readonly Rect[] = [
 export const TARGETS = {
   rack: { bounds: RACK, label: 'Inspect router', x: 91, y: 36 },
   console: { bounds: DESK, label: 'Use console', x: 249, y: 90 },
-  door: { bounds: GATE, label: 'Inspect door', x: 450, y: 86 },
+  door: { bounds: GATE, label: 'Inspect door', x: 450, y: 70 },
 }
 export type Target = keyof typeof TARGETS
 const targets = Object.keys(TARGETS) as Target[]
 
 export function nearby(x: number, y: number): Target | undefined {
-  return targets.find(key => {
+  for (const key of targets) {
     const [left, top, width, height] = TARGETS[key].bounds
     const dx = Math.max(left - x, 0, x - left - width)
     const dy = Math.max(top - y, 0, y - top - height)
-    return dx * dx + dy * dy <= 24 * 24
-  })
+    if (dx * dx + dy * dy <= 24 * 24) return key
+  }
 }

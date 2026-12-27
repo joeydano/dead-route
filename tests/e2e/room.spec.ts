@@ -77,7 +77,7 @@ async function blockedExit(page: Page) {
   await walk(page, 'ArrowRight', 864)
   const held = await position(page)
   expect(held.x).toBe(reached.x)
-  // Walk frames lift the hard hat by one logical pixel while moving into the shutter.
+  // Permit one logical pixel of movement between walk and idle frames.
   expect(Math.abs(held.y - reached.y)).toBeLessThanOrEqual(1)
   await expect(page.locator('#ending')).toBeHidden()
 }
@@ -261,6 +261,25 @@ test('R1 • normalized diagonals, walls and clearing held keys on blur', async 
   await page.clock.runFor(512)
   expect(await position(page)).toEqual(stopped)
   await page.keyboard.up('w')
+})
+
+test('R1–R3 • reach the console from the rack without obscuring the technician', async ({ page }) => {
+  await boot(page)
+  await walk(page, 'w', 1600)
+  await walk(page, 'd', 1856)
+  await walk(page, 's', 208)
+  const prompt = page.locator('#prompt')
+  await expect(prompt).toHaveText('E Use console')
+  const label = (await prompt.boundingBox())!
+  const room = (await page.locator('canvas').boundingBox())!
+  // Even on the northern edge of the interaction zone, leave the full sprite clear.
+  expect(label.y + label.height).toBeLessThan(room.y + room.height * 74 / 264)
+  await openTerminal(page)
+  await closeTerminal(page)
+  await walk(page, 's', 864)
+  await expect(prompt).toHaveText('E Use console')
+  await walk(page, 'd', 1104)
+  await expect(prompt).toBeHidden()
 })
 
 test('missing WASM gives a readable startup error', async ({ page }) => {

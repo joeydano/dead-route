@@ -4,7 +4,7 @@ import { consoleTexture, doorTexture, shutterTexture } from './art/fixtures.ts'
 import { INK, Pixels } from './art/pixels.ts'
 import { stationTexture } from './art/station.ts'
 import { FACING, FRAME_H, FRAME_W, technicianSheet, type Facing } from './art/technician.ts'
-import { START, TARGETS, type Target } from './layout.ts'
+import { DESK, START, TARGETS, type Target } from './layout.ts'
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -76,7 +76,7 @@ export class Scenery {
     this.shutter = image(432, 119, 'shutter')
     this.led = scene.add.image(97, 50, 'led')
     this.pulse = [1, 0.7, 0.4].map(alpha => scene.add.image(0, 0, 'led').setAlpha(alpha).setVisible(false))
-    this.desk = image(204, 87, 'console').setDepth(153)
+    this.desk = image(204, 87, 'console').setDepth(DESK[1] + DESK[3])
     this.shadow = scene.add.image(START.x, START.y, 'shadow')
     this.player = scene.add.sprite(START.x, START.y, 'tech', 'front0').setOrigin(0.5, 30 / FRAME_H)
     this.markers = (Object.keys(TARGETS) as Target[]).map(key => {
@@ -100,16 +100,20 @@ export class Scenery {
   }
 
   move(x: number, y: number, dx: number, dy: number) {
+    const moved = x !== this.player.x || y !== this.player.y
     this.shadow.setPosition(x, y)
-    this.player.setPosition(x, y).setDepth(y)
+    this.player.setPosition(x, y)
+    if (this.player.depth !== y) this.player.setDepth(y)
     if (dx || dy) {
       this.direction = dx ? 'side' : dy < 0 ? 'back' : 'front'
       this.player.setFlipX(dx < 0)
     }
-    if ((dx || dy) && !motion.matches) this.player.play(this.direction, true)
-    else this.player.stop().setFrame(this.direction + '0')
+    if (moved && (dx || dy) && !motion.matches) this.player.play(this.direction, true)
+    else if (this.player.anims.isPlaying || this.player.frame.name !== this.direction + '0') {
+      this.player.stop().setFrame(this.direction + '0')
+    }
     // Keep the technician visible when walking behind the monitor.
-    this.desk.setAlpha(y <= 127 && y > 97 && x > 213 && x < 285 ? 0.55 : 1)
+    this.desk.setAlpha(y < DESK[1] && y > 97 && x > 213 && x < 285 ? 0.3 : 1)
   }
 
   animate(now: number, near?: Target) {
@@ -117,7 +121,8 @@ export class Scenery {
     const elapsed = this.openedAt === undefined ? -1 : now - this.openedAt
     this.led.setAlpha(still || now % 1800 < 1180 ? 1 : 0.15)
     for (const { key, icon } of this.markers) {
-      icon.setVisible(key !== near && (key !== 'door' || elapsed < 0))
+      const covered = key === 'console' && Math.abs(this.player.x - icon.x) < 20 && this.player.y < 125
+      icon.setVisible(key !== near && !covered && (key !== 'door' || elapsed < 0))
       icon.y = TARGETS[key].y + (still ? 0 : Math.round(1.5 * Math.sin(now / 360)))
     }
     if (elapsed >= 0 && this.shutter.visible) {
