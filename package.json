@@ -32,6 +32,7 @@
     "build": "npm run build:wasm && npm run typecheck && vite build",
     "preview": "vite preview",
     "test:e2e": "npm run build && PLAYWRIGHT_BROWSERS_PATH=0 playwright test",
+    "test:extended": "RELAY_EXTENDED=1 npm run test:e2e",
     "perf": "npm run build && PLAYWRIGHT_BROWSERS_PATH=0 node scripts/measure.mjs",
     "test:generated": "node scripts/blood.mjs test --engine native --guard -k generated --seeds 4096"
   }

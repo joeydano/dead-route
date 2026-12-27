@@ -319,25 +319,32 @@ test('R5 • the shutter follows the lock and respects reduced motion', async ({
   }
   const closed = { lock: true, arrows: false }
   const open = { lock: false, arrows: true }
-  const start = await capture(page)
-  expect(door(start)).toEqual(closed)
+  // Firefox can present the previous canvas while the compositor catches
+  // up. Poll only the visible image, leaving the simulation clock paused.
+  async function seeDoor(expected: ReturnType<typeof door>) {
+    let frame!: PNG
+    await expect.poll(async () => {
+      frame = await capture(page)
+      return door(frame)
+    }).toEqual(expected)
+    return frame
+  }
+  const start = await seeDoor(closed)
   await page.clock.runFor(704)
-  expect(start.data.equals((await capture(page)).data)).toBe(reduced)
+  await expect.poll(async () => start.data.equals((await capture(page)).data)).toBe(reduced)
   await openTerminal(page)
   await submit(page, repair)
   await closeTerminal(page)
   await page.clock.runFor(64)
-  const early = await capture(page)
-  expect(door(early)).toEqual(reduced ? open : closed)
+  const early = await seeDoor(reduced ? open : closed)
   await page.clock.runFor(640)
-  const settled = await capture(page)
-  expect(door(settled)).toEqual(open)
+  const settled = await seeDoor(open)
   expect(early.data.equals(settled.data)).toBe(reduced)
   await openTerminal(page)
   await submit(page, 'ip route replace default via 192.168.10.99')
   await closeTerminal(page)
   await page.clock.runFor(64)
-  expect(door(await capture(page))).toEqual(closed)
+  await seeDoor(closed)
 })
 
 test('missing WASM gives a readable startup error', async ({ page }) => {
