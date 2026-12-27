@@ -19,7 +19,7 @@ Clang and wasm-ld 23.1.8 produced a module with zero imports. The root calls the
 
 Call constructors once. Allocate host scratch through `blood_alloc(bytes, 16)`, read the wasm32 pointer as unsigned and pair it with `blood_free(pointer, bytes)`. Each slice parameter consumes a pointer and byte count. Provide disjoint regions for shared and mutable slices. The probe owns one 544-byte block split in half until its final call. Blood only borrows the slices. Recreate JS views after every potential memory growth and decode only a checked returned length. The probe stays out of the release.
 
-## Relay interface
+## Harbor interface
 
 `workspace.blood` pins the toolchain for three members. A native test host depending on the simulation must be a member of their common workspace. The compiler rejected a direct sibling path without it. The host alone has a Stdio capability. The game needs none. The release build from `sim/` is
 
@@ -27,7 +27,7 @@ Call constructors once. Allocate host scratch through `blood_alloc(bytes, 16)`, 
 blood build game.root -o ../public/game.wasm --emit cdylib --target wasm32-unknown-unknown
 ```
 
-The single game export is `relay_step(action, inputPointer, inputBytes, framePointer, capacity) -> usedBytes`. Reset (0), submit (1) and cross (2) return the same frame format. A zero return signals insufficient capacity. The game commits the state only when the entire response fits.
+The single game export is `relay_step(action, inputPointer, inputBytes, framePointer, capacity) -> usedBytes`. Reset the session (0), submit (1), cross (2), connect A or B (3 or 4), test the staged build (5) and visit station 1 through 5 (11 through 15) all return the same frame format. A zero return signals insufficient capacity. The game commits the state only when the entire response fits.
 
 | Offset in frame | Blood-owned value |
 | --- | --- |
@@ -35,9 +35,18 @@ The single game export is `relay_step(action, inputPointer, inputBytes, framePoi
 | 1 | Door authorization, 0 or 1 |
 | 2 | Mission complete, 0 or 1 |
 | 3 | Normal line (0), rejected input (1), clear display (2), unreachable (3), first completion (4) |
-| 4 through usedBytes − 1 | UTF-8 output, no terminator |
+| 4 | Station number, 1 through 5 |
+| 5 | Completed stops, bit 0 for station 1 through bit 4 for station 5 |
+| 6 | Tide A record’s last octet |
+| 7 | Pump sensor connected on input B |
+| 8 | Unit stopped (0), failed (1) or running (2) |
+| 9 | Unit enabled at boot |
+| 10 through 12 | Editor, reader and stock membership flags |
+| 13 and 14 | Live and staged build numbers, zero for an empty bench |
+| 15 | Bench pending (0), failed (1) or passed (2) |
+| 16 through usedBytes − 1 | UTF-8 output, no terminator |
 
-The adapter allocates 1,296 bytes once per instance. The first 257 bytes are input, followed by alignment padding. The 1,024-byte frame starts at offset 272. Length 257 always means reject, even when the next character spans the limit. Blood checks length before decoding. Only the header persists logically. After each synchronous call the adapter copies observable values into JS and reacquires memory views as needed. Replay sends reset on the same allocation. Scene teardown releases the allocation.
+The adapter allocates 1,296 bytes once per instance. The first 257 bytes are input, followed by alignment padding. The 1,024-byte frame starts at offset 272. Length 257 always means reject, even when the next character spans the limit. Blood checks length before decoding. Only the header persists logically. After each synchronous call the adapter copies observable values into JS and reacquires memory views as needed. Selecting a room, including replay, resets all fixtures on the same allocation and preserves the completed stops. A full session reset clears that record. Scene teardown releases the allocation.
 
 ## Test host note
 
@@ -50,3 +59,6 @@ On this Linux host Node 24.21.0’s `execFileSync` with `input: Buffer.alloc(3)`
 - `std.text.from_utf8_slice` can fail with `std.Malformed`. Match it explicitly at the boundary. `std.text.split_whitespace` handles repeated whitespace. Check operand counts before indexing.
 - `requires` and `ensures { result => ... }` are runtime contracts. The parser budget, completion event and frame size contracts compile for native and wasm32. These tests exercise them, without claiming a formal proof.
 - Seeded tests taking `(seed: u64)` can construct `std.tape.fresh(seed)` on the native engine. The separate `mut t: std.Tape` test parameter is VM-only. Select the generated cases with `-k generated` for seed sweeps. An unfiltered `--seeds` run skips unseeded tests, so run the regular suite too.
+
+- The 0.0.25 compiler accepts default values built from other structs, unit enums in `match` arms, a `Vec<str>` borrowed as `[str]` through `.view_of()`, and an exclusive borrow of a field such as `mut state.roles`. These forms pass the native, VM and wasm32 campaign traces.
+- The guarded native suite includes seeded action interleavings. The browser adapter and native runner serialize every field, including inactive fixtures, so parity tests catch stale bytes on a new visit. The 16-byte header and game adapter must be rebuilt together.

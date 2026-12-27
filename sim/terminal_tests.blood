@@ -72,9 +72,11 @@ test "invalid UTF-8 and overlong commands cannot mutate state" {
 }
 
 test "a short frame cannot partially commit a valid edit" {
-    let small: [u8; 4] = [254, 0, 0, 0]
+    let small: [u8; 16] = [0; 16]
+    assert step(0, "", mut small) == HEADER.to_u32()
+    let before = small
     assert step(1, "ip route replace default via 192.168.10.1", mut small) == 0
-    assert small[0] == 254 && small[1] == 0
+    for i in 0..HEADER { assert small[i] == before[i] }
     let tiny: [u8; 3] = [0; 3]
     assert step(0, "", mut tiny) == 0
 }

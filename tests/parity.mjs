@@ -23,6 +23,32 @@ for (let host = 0; host < 256; host++) {
   inputs.push(via + host, 'ping 192.168.10.1', remote)
 }
 inputs.push(reset)
+const zone = 'zone set tide.harbor.test A 192.168.30.'
+const grant = 'access grant sorter '
+const revoke = 'access revoke sorter '
+const campaign = [
+  11, repair, cross, cross,
+  12, cross, 'help', 'feed status', 'dig +short tide.harbor.test', 'ping tide.harbor.test',
+  'ping 192.168.30.42', zone + '97', 'ping tide.harbor.test', zone + '42', 'dig tide.harbor.test',
+  zone + '41', cross, zone + '255', zone + '42 && clear', zone + '42', cross, cross,
+  13, cross, 'help', 'journalctl -u pump-watch', 'systemctl enable --now pump-watch', 4,
+  'systemctl restart pump-watch.service', 'systemctl disable pump-watch', cross,
+  'systemctl enable pump-watch', 3, cross, 'systemctl status pump-watch', 4, 'systemctl start pump-watch',
+  'systemctl disable --now pump-watch', 'systemctl start --now pump-watch', 'systemctl enable --now pump-watch', cross,
+  14, cross, 'help', 'access roles', 'access list sorter', grant + 'reader', 'access check sorter', cross,
+  revoke + 'editor', grant + 'stock', cross, revoke + 'stock', revoke + 'reader', 'access list sorter',
+  grant + 'reader', grant + 'admin', cross,
+  15, 5, 'help', 'release list', 'release inspect r12', 'release stage r13', 5, 'release promote r13',
+  'release inspect r14', 'release stage r14', 'release promote r14', 5, 'release promote r13',
+  'release stage r14', 'release promote r14', 5, 'release stage r15', 'release stage r16',
+  'release promote r14', 'release list', 'release rollback', cross, 'release stage r14', 5,
+  'release promote r14', cross, cross, 'release rollback',
+]
+inputs.push(...campaign, reset, ...campaign)
+for (let id = 11; id <= 15; id++) {
+  inputs.push(id, 'clear', ' '.repeat(257), '💡'.repeat(65), 'help extra', '<i>x</i>', '', 3, 4, 5)
+}
+inputs.push(reset)
 
 const wire = Buffer.concat(inputs.map(item => {
   const bytes = typeof item === 'string' ? Buffer.from(item) : Buffer.alloc(0)
@@ -50,25 +76,38 @@ for (const [index, item] of inputs.entries()) {
   const size = native.readUInt16LE(offset)
   const frame = native.subarray(offset + 2, offset + 2 + size)
   offset += 2 + size
-  const actual = item === reset ? sim.reset() : item === cross ? sim.cross() : sim.submit(item)
+  const actual = typeof item === 'string' ? sim.submit(item)
+    : item === reset ? sim.reset() : item === cross ? sim.cross()
+    : item >= 11 ? sim.visit(item - 10) : sim.use(['auxiliary', 'sensor', 'test'][item - 3])
   const encoded = Buffer.concat([
     Buffer.from([actual.gatewayHost, Number(actual.unlocked), Number(actual.completed), kinds.indexOf(actual.kind)]),
+    Buffer.from([actual.room, actual.cleared, actual.tideHost, Number(actual.sensor),
+      ['stopped', 'failed', 'running'].indexOf(actual.unit), Number(actual.enabled),
+      Number(actual.editor), Number(actual.reader), Number(actual.stock), actual.live, actual.staged,
+      ['untested', 'failed', 'passed'].indexOf(actual.trial)]),
     Buffer.from(actual.text),
   ])
   if (!frame.equals(encoded)) {
-    console.error({ index, item, prior, native: [frame.subarray(0, 4), frame.toString('utf8', 4)], wasm: actual })
+    console.error({ index, item, prior, native: [frame.subarray(0, 16), frame.toString('utf8', 16)], wasm: actual })
     throw Error('Frame mismatch')
   }
-  if (actual.kind === 'won') wins++
+  if (actual.kind === 'won') {
+    wins++
+    if (actual.room === 5) assert.equal(actual.cleared, 31)
+  }
   if (actual.kind === 'rejected') {
-    for (const key of ['gatewayHost', 'unlocked', 'completed']) assert.equal(actual[key], prior[key])
+    for (const key of Object.keys(actual)) {
+      if (key !== 'kind' && key !== 'text') assert.equal(actual[key], prior[key], key)
+    }
   }
 }
 assert.equal(offset, native.length)
-assert.equal(wins, 2)
+assert.equal(wins, 12)
 const pages = runtime.memory.buffer.byteLength
 for (let i = 0; i < 10_000; i++) {
-  sim.submit(i % 2 ? 'help' : 'ip route')
+  if (i % 100 === 0) sim.visit((i / 100) % 5 + 1)
+  sim.submit(i % 2 ? 'help' : ['ip route', 'feed status', 'systemctl status pump-watch',
+    'access check sorter', 'release list'][sim.snapshot.room - 1])
 }
 assert.equal(runtime.memory.buffer.byteLength, pages, 'Unexpected memory growth after warm-up')
 sim.dispose()

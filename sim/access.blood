@@ -1,0 +1,63 @@
+namespace game
+
+// Additive grants for the one sorter identity. The audit checks effective
+// permissions, not the order in which the operator changed memberships.
+@derive(Copy, Eq, Show)
+priv struct Roles {
+    editor: bool = true
+    reader: bool = false
+    stock: bool = false
+}
+
+@derive(Copy, Eq, Show)
+priv struct Rights { read: bool, write: bool, inventory: bool }
+
+priv fn effective(roles: Roles) -> Rights {
+    Rights { read: roles.reader || roles.editor, write: roles.editor, inventory: roles.stock }
+}
+
+priv fn audit(roles: Roles) -> bool {
+    effective(roles) == Rights { read: true, write: false, inventory: false }
+}
+
+priv fn allowed(value: bool) -> str { if value { "allow" } else { "deny" } }
+
+priv fn access_report(roles: Roles) -> Reply {
+    let rights = effective(roles)
+    let hold = if !rights.read { "Hold · sorter needs manifest.read." }
+               else if rights.write || rights.inventory { "Hold · remove rights outside the job ticket." }
+               else { "Job ticket matched. Gate unlocked." }
+    Reply { text: "Effective access · sorter\n  manifest.read    ${allowed(rights.read)}\n  manifest.write   ${allowed(rights.write)}\n  stock.read       ${allowed(rights.inventory)}\n$hold" }
+}
+
+priv fn access_command(mut roles: Roles, words: [str]) -> Reply {
+    let n = words.len()
+    if n == 1 && words[0] == "help" {
+        return Reply { text: "access roles  ·  Show what each role grants\naccess list sorter  ·  See assigned roles\naccess check sorter  ·  See combined permissions\naccess grant sorter <role>  ·  Add a role\naccess revoke sorter <role>  ·  Remove a role\nclear  ·  Clear the display\n\nThe sorter keeps all permissions from every assigned role." }
+    }
+    if n < 2 || words[0] != "access" { return unknown() }
+    if n == 2 && words[1] == "roles" {
+        return Reply { text: "reader  ·  manifest.read\neditor  ·  manifest.read + manifest.write\nstock   ·  stock.read" }
+    }
+    if n < 3 || words[2] != "sorter" { return unknown() }
+    if n == 3 && words[1] == "list" {
+        let names = ""
+        if roles.reader { names.push(" reader") }
+        if roles.editor { names.push(" editor") }
+        if roles.stock { names.push(" stock") }
+        if names.len() == 0 { names.push(" (none)") }
+        return Reply { text: "Assigned to sorter ·$names" }
+    }
+    if n == 3 && words[1] == "check" { return access_report(roles) }
+    if n == 4 && (words[1] == "grant" || words[1] == "revoke") {
+        let add = words[1] == "grant"
+        match words[3] {
+            "reader" => { roles.reader = add },
+            "editor" => { roles.editor = add },
+            "stock" => { roles.stock = add },
+            _ => { return reject("Unknown role. Try access roles.") },
+        }
+        return access_report(roles)
+    }
+    unknown()
+}

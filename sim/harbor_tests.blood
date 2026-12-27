@@ -1,0 +1,201 @@
+namespace game
+
+priv fn equipment(mut state: State, action: u32) -> Reply {
+    act(station(), mut state, action, "")
+}
+
+priv fn visit_room(room: u8) -> State {
+    let state = initial(station())
+    let _ = equipment(mut state, 10 + room.to_u32())
+    state
+}
+
+test "a responding archive is not the tide service" {
+    let state = visit_room(2)
+    let before = state
+    assert submit(mut state, "dig +short tide.harbor.test").text == "192.168.30.41"
+    assert submit(mut state, "ping tide.harbor.test").text == "Reply from 192.168.30.41."
+    assert submit(mut state, "ping 192.168.30.42").kind == .Line
+    assert submit(mut state, "feed status").text == "tide.harbor.test  →  192.168.30.41\nArchive · yesterday's data. Live feed missing."
+    assert state == before && !state.unlocked
+    for invalid in ["zone set tide.harbor.test A 192.168.30.255", "zone set tide.harbor.test A 192.168.30.0",
+                    "zone set x.test A 192.168.30.42", "zone set tide.harbor.test AAAA 192.168.30.42",
+                    "zone set tide.harbor.test A 192.168.31.42", "zone set tide.harbor.test A .42",
+                    "zone set tide.harbor.test A 192.168.30.42 extra", "dig +short"] {
+        assert submit(mut state, invalid).kind == .Rejected
+        assert state == before
+    }
+    assert submit(mut state, "zone  set tide.harbor.test\tA 192.168.30.42").kind == .Line
+    assert state.unlocked && state.tide.host == 42
+    assert submit(mut state, "dig tide.harbor.test").text == "tide.harbor.test.  0  IN  A  192.168.30.42"
+    assert submit(mut state, "zone set tide.harbor.test A 192.168.30.97").kind == .Line
+    assert submit(mut state, "ping tide.harbor.test").kind == .Unreachable
+    assert !state.unlocked && state.tide.host == 97
+    assert equipment(mut state, 2).kind != .Won
+}
+
+test "sensor, running and enabled are independent inputs to the pump interlock" {
+    let state = visit_room(3)
+    assert !state.pumps.sensor && state.pumps.unit == .Failed && !state.pumps.enabled
+    let _ = submit(mut state, "systemctl enable --now pump-watch")
+    assert state.pumps.enabled && state.pumps.unit == .Failed && !state.unlocked
+    assert submit(mut state, "journalctl -u pump-watch").kind == .Line
+    let _ = equipment(mut state, 4)
+    assert state.pumps.sensor && !state.unlocked
+    let _ = submit(mut state, "systemctl restart pump-watch.service")
+    assert state.unlocked
+    let _ = submit(mut state, "systemctl disable pump-watch")
+    assert !state.unlocked && state.pumps.unit == .Running
+    let _ = submit(mut state, "systemctl enable pump-watch")
+    assert state.unlocked
+    let _ = equipment(mut state, 3)
+    assert !state.unlocked && state.pumps.unit == .Failed && state.pumps.enabled
+    let _ = equipment(mut state, 4)
+    let _ = submit(mut state, "systemctl start pump-watch")
+    assert state.unlocked
+    let _ = submit(mut state, "systemctl stop pump-watch")
+    assert !state.unlocked && state.pumps.unit == .Stopped && state.pumps.enabled
+    let _ = submit(mut state, "systemctl disable --now pump-watch")
+    assert !state.pumps.enabled && !state.unlocked
+    let before = state
+    for invalid in ["systemctl start --now pump-watch", "systemctl enable --now pump-watcher",
+                    "systemctl start x pump-watch", "systemctl enable --now", "journalctl -u pump-watch extra"] {
+        assert submit(mut state, invalid).kind == .Rejected
+        assert state == before
+    }
+}
+
+test "least privilege applies to the union of roles and tolerates either repair order" {
+    let state = visit_room(4)
+    assert submit(mut state, "access list sorter").text == "Assigned to sorter · editor"
+    let _ = submit(mut state, "access grant sorter reader")
+    assert effective(state.roles).write && !state.unlocked
+    let _ = submit(mut state, "access revoke sorter editor")
+    assert state.unlocked
+    let _ = submit(mut state, "access grant sorter stock")
+    assert !state.unlocked && effective(state.roles).inventory
+    let _ = submit(mut state, "access revoke sorter stock")
+    assert state.unlocked
+    let repaired = state
+    for invalid in ["access grant reader", "access revoke sorter editor reader", "access grant sorter admin",
+                    "access grant staff editor", "access revoke sorter reader && clear"] {
+        assert submit(mut state, invalid).kind == .Rejected
+        assert state == repaired
+    }
+    state = visit_room(4)
+    let _ = submit(mut state, "access revoke sorter editor")
+    assert !effective(state.roles).read && !state.unlocked
+    let _ = submit(mut state, "access grant sorter reader")
+    assert state == repaired
+}
+
+test "testing is bound to this staged release and never replaces live on its own" {
+    let state = visit_room(5)
+    assert equipment(mut state, 5).kind == .Rejected
+    for invalid in ["release stage r15", "release stage r16", "release promote r14", "release stage r01",
+                    "release stage r14 extra", "release promote r15", "release rollback"] {
+        assert submit(mut state, invalid).kind == .Rejected
+        assert state == visit_room(5)
+    }
+    let _ = submit(mut state, "release stage r13")
+    let _ = equipment(mut state, 5)
+    assert state.beacon.trial == .Failed
+    assert submit(mut state, "release promote r13").kind == .Rejected
+    let _ = submit(mut state, "release stage r14")
+    assert state.beacon.trial == .Pending
+    assert submit(mut state, "release promote r14").kind == .Rejected
+    let _ = equipment(mut state, 5)
+    assert state.beacon.trial == .Passed && state.beacon.live == 12 && !state.unlocked
+    assert submit(mut state, "release promote r13").kind == .Rejected
+    let _ = submit(mut state, "release stage r14")
+    assert submit(mut state, "release promote r14").kind == .Rejected
+    let _ = equipment(mut state, 5)
+    let _ = submit(mut state, "release promote r14")
+    assert state.unlocked && state.beacon.live == 14
+    let _ = submit(mut state, "release stage r12")
+    let _ = equipment(mut state, 5)
+    assert state.unlocked && state.beacon.trial == .Failed
+    let _ = submit(mut state, "release rollback")
+    assert state == visit_room(5)
+}
+
+test "every station supports direct repair and replay while only crossing records progress" {
+    let state = initial(station())
+    for room in 1..6 {
+        let id = room.to_u8()
+        let cleared = state.cleared
+        let _ = equipment(mut state, 10 + room.to_u32())
+        let before = state
+        assert state.room == id && !state.completed && !state.unlocked
+        assert equipment(mut state, 2).kind != .Won
+        assert submit(mut state, "help").text.len() > 0
+        assert submit(mut state, "clear").kind == .Clear
+        assert state == before
+        match room {
+            1 => { let _ = submit(mut state, "ip route replace default via 192.168.10.1") },
+            2 => { let _ = submit(mut state, "zone set tide.harbor.test A 192.168.30.42") },
+            3 => {
+                let _ = equipment(mut state, 4)
+                let _ = submit(mut state, "systemctl enable --now pump-watch")
+            },
+            4 => {
+                let _ = submit(mut state, "access revoke sorter editor")
+                let _ = submit(mut state, "access grant sorter reader")
+            },
+            _ => {
+                let _ = submit(mut state, "release stage r14")
+                let _ = equipment(mut state, 5)
+                let _ = submit(mut state, "release promote r14")
+            },
+        }
+        assert state.unlocked && !state.completed && state.cleared == cleared
+        assert equipment(mut state, 2).kind == .Won
+        let done = state
+        assert done.completed && done.cleared == (cleared | (1 << (id - 1)))
+        assert equipment(mut state, 2).kind != .Won
+        let _ = submit(mut state, "release rollback")
+        assert state == done
+        let _ = equipment(mut state, 10 + room.to_u32())
+        assert state == State { cleared: done.cleared, ..before }
+    }
+    assert state.cleared == 31
+    let _ = equipment(mut state, 0)
+    assert state == initial(station())
+}
+
+test "generated campaign actions keep authorization, records and failures consistent" (seed: u64) {
+    let tape = std.tape.fresh(seed)
+    let state = initial(station())
+    let edits = ["ip route replace default via 192.168.10.1", "ip route replace default via 192.168.10.99",
+                 "zone set tide.harbor.test A 192.168.30.42", "zone set tide.harbor.test A 192.168.30.41",
+                 "systemctl enable --now pump-watch", "systemctl stop pump-watch", "systemctl start pump-watch",
+                 "access grant sorter reader", "access revoke sorter editor", "access grant sorter stock",
+                 "release stage r14", "release promote r14", "release rollback", "release stage r16"]
+    for _ in 0..48 {
+        let before = state
+        let choice = tape.pick(14)
+        let reply = match choice {
+            0 => equipment(mut state, 0),
+            1 | 2 => equipment(mut state, 11 + tape.pick(5).to_u32()),
+            3 => equipment(mut state, 2),
+            4 | 5 => equipment(mut state, 3 + tape.pick(3).to_u32()),
+            6 => submit(mut state, tape.ascii(280)),
+            7 => submit(mut state, "clear"),
+            _ => submit(mut state, edits[tape.pick(edits.len())]),
+        }
+        let expected = match state.room {
+            1 => state.gateway == station().router,
+            2 => state.tide.host == 42,
+            3 => state.pumps.sensor && state.pumps.enabled && state.pumps.unit == .Running,
+            4 => state.roles.reader && !state.roles.editor && !state.roles.stock,
+            5 => state.beacon.live == 14,
+            _ => false,
+        }
+        assert state.unlocked == expected
+        assert !state.completed || state.unlocked
+        assert (reply.kind == .Won) == (state.completed && !before.completed)
+        if reply.kind is .Rejected | .Unreachable | .Clear { assert state == before }
+        if choice == 0 { assert state == initial(station()) }
+        else if reply.kind != .Won { assert state.cleared == before.cleared }
+    }
+}

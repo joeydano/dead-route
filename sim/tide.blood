@@ -1,0 +1,67 @@
+namespace game
+
+// The zone has one fixed name and a single A record on the buoy LAN.
+priv const TIDE_NAME: str = "tide.harbor.test"
+
+@derive(Copy, Eq, Show)
+priv struct Tide {
+    host: u8 = 41
+}
+
+priv fn buoy_ip(host: u8) -> Ip { Ip { a: 192, b: 168, c: 30, host } }
+
+@derive(Copy, Eq, Show)
+priv enum Feed { Archive, Live, Silent }
+
+priv fn responder(ip: Ip) -> Feed {
+    if ip == buoy_ip(41) { return .Archive }
+    if ip == buoy_ip(42) { return .Live }
+    .Silent
+}
+
+priv fn feed_online(zone: Tide) -> bool { responder(buoy_ip(zone.host)) == .Live }
+
+priv fn feed_report(zone: Tide) -> Reply {
+    let ip = buoy_ip(zone.host)
+    let status = match responder(ip) {
+        .Archive => "Archive · yesterday's data. Live feed missing.",
+        .Live => "Receiver · live tide observations. Gate unlocked.",
+        .Silent => "No response. Live feed missing.",
+    }
+    Reply { text: "$TIDE_NAME  →  ${address(ip)}\n$status" }
+}
+
+priv fn tide_command(mut zone: Tide, words: [str]) -> Reply {
+    let n = words.len()
+    if n == 1 && words[0] == "help" {
+        return Reply { text: "dig +short tide.harbor.test  ·  Look up the IPv4 address\nping <name or IPv4>  ·  Check for a reply\nfeed status  ·  Identify the service behind the name\nzone set tide.harbor.test A <IPv4>  ·  Update the record\nclear  ·  Clear the display\n\nThis local zone has one name and no cache. Changes take effect immediately." }
+    }
+    if n == 2 && words[0] == "feed" && words[1] == "status" { return feed_report(zone) }
+    if (n == 2 || (n == 3 && words[1] == "+short")) && words[0] == "dig" {
+        if words[n - 1] != TIDE_NAME { return reject("This zone only serves $TIDE_NAME.") }
+        let answer = address(buoy_ip(zone.host))
+        if n == 3 { return Reply { text: answer } }
+        return Reply { text: "$TIDE_NAME.  0  IN  A  $answer" }
+    }
+    if n == 2 && words[0] == "ping" {
+        let target = if words[1] == TIDE_NAME { Option.Some(buoy_ip(zone.host)) }
+                     else { parse_ip(words[1]) }
+        let .Some(ip) = target else { return reject("Use $TIDE_NAME or an IPv4 address.") }
+        if responder(ip) == .Silent {
+            return Reply { kind: .Unreachable, text: "No reply from ${address(ip)}." }
+        }
+        return Reply { text: "Reply from ${address(ip)}." }
+    }
+    if n == 5 && words[0] == "zone" && words[1] == "set" {
+        if words[2] != TIDE_NAME || words[3] != "A" {
+            return reject("Use zone set $TIDE_NAME A <IPv4>.")
+        }
+        let .Some(ip) = parse_ip(words[4]) else { return reject("Use four decimal octets for an A record.") }
+        if !connected(ip, buoy_ip(0)) || ip.host == 0 || ip.host == 255 {
+            return reject("Station policy limits updates to hosts on 192.168.30.0/24 (.1 to .254).")
+        }
+        zone.host = ip.host
+        return feed_report(zone)
+    }
+    unknown()
+}

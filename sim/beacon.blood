@@ -1,0 +1,86 @@
+namespace game
+
+@derive(Copy, Eq, Show)
+priv enum Trial { Pending, Failed, Passed }
+
+@derive(Copy, Eq, Show)
+priv struct Beacon {
+    live: u8 = 12
+    staged: u8 = 0
+    trial: Trial = .Pending
+}
+
+@derive(Copy)
+priv struct Build {
+    id: u8
+    trusted: bool = true
+    checked: bool = true
+    lens: u8 = 2
+}
+
+// These are supplied observations from the fictional release desk.
+priv fn candidate(name: str) -> Option<Build> {
+    match name {
+        "r12" => .Some(Build { id: 12, lens: 1 }),
+        "r13" => .Some(Build { id: 13, lens: 1 }),
+        "r14" => .Some(Build { id: 14 }),
+        "r15" => .Some(Build { id: 15, trusted: false }),
+        "r16" => .Some(Build { id: 16, checked: false }),
+        _ => .None,
+    }
+}
+
+priv fn beam_ready(lamp: Beacon) -> bool {
+    let .Some(build) = candidate("r${lamp.live}") else { return false }
+    build.trusted && build.checked && build.lens == 2
+}
+
+priv fn try_lens(mut lamp: Beacon) -> Reply {
+    let .Some(build) = candidate("r${lamp.staged}") else {
+        return reject("Bench empty. Stage a release at the console first.")
+    }
+    if build.lens != 2 {
+        lamp.trial = .Failed
+        return Reply { text: "r${build.id} failed · V${build.lens} timing does not match the V2 lens. Stage another build." }
+    }
+    lamp.trial = .Passed
+    Reply { text: "r${build.id} passed · V2 timing matched. Promote this build at the console." }
+}
+
+priv fn release_command(mut lamp: Beacon, words: [str]) -> Reply {
+    let n = words.len()
+    if n == 1 && words[0] == "help" {
+        return Reply { text: "release list  ·  Check live and staged builds\nrelease inspect <id>  ·  Review origin, checks and optics\nrelease stage <id>  ·  Load the isolated bench\nrelease promote <id>  ·  Switch to a tested build\nrelease rollback  ·  Restore the previous live build\nclear  ·  Clear the display\n\nWalk to the lens bench to test after staging." }
+    }
+    if n < 2 || words[0] != "release" { return unknown() }
+    if n == 2 && words[1] == "list" {
+        let staged = if lamp.staged == 0 { "empty" } else { "r${lamp.staged}" }
+        let result = match lamp.trial { .Pending => "untested", .Failed => "failed", .Passed => "passed" }
+        return Reply { text: "Live     r${lamp.live}\nBench    $staged · $result\nBuilds   r12  r13  r14  r15  r16\nTarget   V2 lens" }
+    }
+    if n == 2 && words[1] == "rollback" {
+        if lamp.live == 12 { return reject("Already running the original build.") }
+        lamp = Beacon {}
+        return Reply { text: "Restored r12. V2 lens offline. Bench cleared." }
+    }
+    if n != 3 { return unknown() }
+    let .Some(build) = candidate(words[2]) else { return reject("Unknown build. Try release list.") }
+    if words[1] == "inspect" {
+        let origin = if build.trusted { "verified" } else { "unverified" }
+        let checks = if build.checked { "passed" } else { "failed" }
+        return Reply { text: "r${build.id}\n  Origin   $origin\n  Checks   $checks\n  Optics   V${build.lens}" }
+    }
+    if words[1] != "stage" && words[1] != "promote" { return unknown() }
+    if !build.trusted { return reject("Blocked · unverified build origin.") }
+    if !build.checked { return reject("Blocked · automated checks failed.") }
+    if words[1] == "stage" {
+        lamp.staged = build.id
+        lamp.trial = .Pending
+        return Reply { text: "r${build.id} staged. Test it at the lens bench. Live build unchanged." }
+    }
+    if lamp.staged != build.id || lamp.trial != .Passed {
+        return reject("Stage this exact build and pass its lens test before promotion.")
+    }
+    lamp.live = build.id
+    Reply { text: "r${build.id} live. Beacon transmitting. Gate unlocked." }
+}

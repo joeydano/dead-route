@@ -1,0 +1,75 @@
+namespace game
+
+@derive(Copy, Eq, Show)
+priv enum Unit { Stopped, Failed, Running }
+
+@derive(Copy, Eq, Show)
+priv struct Pumps {
+    sensor: bool = false
+    unit: Unit = .Failed
+    enabled: bool = false
+}
+
+priv fn pumps_ready(pumps: Pumps) -> bool {
+    pumps.sensor && pumps.unit == .Running && pumps.enabled
+}
+
+priv fn patch(mut pumps: Pumps, sensor: bool) -> Reply {
+    pumps.sensor = sensor
+    if !sensor && pumps.unit == .Running {
+        pumps.unit = .Failed
+        return Reply { text: "A · Auxiliary connected. Sensor lost. Pump monitor failed." }
+    }
+    if !sensor { return Reply { text: "A · Auxiliary connected. No pump readings." } }
+    if pumps.unit == .Running { return Reply { text: "B · Sensor connected. Pump monitor running." } }
+    Reply { text: "B · Sensor connected. Start pump-watch at the console." }
+}
+
+priv fn pump_report(pumps: Pumps) -> Reply {
+    let runtime = match pumps.unit {
+        .Stopped => "inactive (dead)",
+        .Failed => "failed",
+        .Running => "active (running)",
+    }
+    let boot = if pumps.enabled { "enabled" } else { "disabled" }
+    let input = if pumps.sensor { "B · pump sensor" } else { "A · auxiliary" }
+    let reason = if !pumps.sensor { "Missing sensor. Check the patch board." }
+                 else if pumps.unit != .Running { "Sensor ready. Start the service." }
+                 else if !pumps.enabled { "Running for this boot only." }
+                 else { "Readings live. Gate unlocked." }
+    Reply { text: "pump-watch.service\n  Loaded   loaded · $boot\n  Active   $runtime\n  Input    $input\n$reason" }
+}
+
+priv fn pump_command(mut pumps: Pumps, words: [str]) -> Reply {
+    let n = words.len()
+    if n == 1 && words[0] == "help" {
+        return Reply { text: "systemctl status pump-watch  ·  Check service and boot\njournalctl -u pump-watch  ·  Read the latest unit event\nsystemctl start pump-watch  ·  Run now\nsystemctl enable pump-watch  ·  Start on future boots\nsystemctl enable --now pump-watch  ·  Do both\nAlso available · restart, stop, disable, disable --now\nclear  ·  Clear the display" }
+    }
+    if (n != 3 && n != 4) || (words[n - 1] != "pump-watch" && words[n - 1] != "pump-watch.service") {
+        return unknown()
+    }
+    if n == 3 && words[0] == "journalctl" && words[1] == "-u" {
+        let event = match pumps.unit {
+            .Failed => "No pump readings. Check input B on the patch board.",
+            .Stopped => "Operator stopped the monitor.",
+            .Running => "Sensor online. Reporting water pressure.",
+        }
+        return Reply { text: "Last event · pump-watch.service\n$event" }
+    }
+    if words[0] != "systemctl" { return unknown() }
+    let op = words[1]
+    let now = n == 4
+    if now && (words[2] != "--now" || (op != "enable" && op != "disable")) { return unknown() }
+    if op == "enable" || op == "disable" {
+        pumps.enabled = op == "enable"
+        if !now { return pump_report(pumps) }
+    }
+    if op == "start" || op == "restart" || op == "enable" {
+        pumps.unit = if pumps.sensor { .Running } else { .Failed }
+    } else if op == "stop" || op == "disable" {
+        pumps.unit = .Stopped
+    } else if op != "status" {
+        return unknown()
+    }
+    pump_report(pumps)
+}

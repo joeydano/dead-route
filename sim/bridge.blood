@@ -1,25 +1,26 @@
 namespace game
 
-priv const HEADER: u64 = 4
+priv const HEADER: u64 = 16
 priv const MAX_COMMAND: u64 = 256
 
 priv fn flag(value: bool) -> u8 { if value { 1 } else { 0 } }
 
-priv fn act(net: Station, mut state: State, action: u32, input: [u8]) -> Reply
-    ensures { r => r.kind != .Won || (action == 2 && state.unlocked && state.completed) }
-{
-    if action == 0 {
-        state = initial(net)
-        return Reply {}
+priv fn ready(net: Station, state: State) -> bool {
+    match state.room {
+        1 => authorized(net, state.gateway),
+        2 => feed_online(state.tide),
+        3 => pumps_ready(state.pumps),
+        4 => audit(state.roles),
+        5 => beam_ready(state.beacon),
+        _ => false,
     }
-    if state.completed { return Reply {} }
-    if action == 2 {
-        if state.unlocked {
-            state.completed = true
-            return Reply { kind: .Won }
-        }
-        return Reply {}
+}
+
+priv fn interact(net: Station, mut state: State, action: u32, input: [u8]) -> Reply {
+    if state.room == 3 && (action == 3 || action == 4) {
+        return patch(mut state.pumps, action == 4)
     }
+    if state.room == 5 && action == 5 { return try_lens(mut state.beacon) }
     if action != 1 { return reject("Invalid action.") }
     if input.len() > MAX_COMMAND {
         return reject("Command exceeds 256 UTF-8 bytes. Shorten it and try again.")
@@ -28,6 +29,35 @@ priv fn act(net: Station, mut state: State, action: u32, input: [u8]) -> Reply
         std.Malformed { .. } => { return reject("Enter valid UTF-8 text.") },
     }
     command(net, mut state, text)
+}
+
+priv fn act(net: Station, mut state: State, action: u32, input: [u8]) -> Reply
+    ensures { r => r.kind != .Won || (action == 2 && state.unlocked && state.completed) }
+{
+    if action == 0 {
+        state = initial(net)
+        return Reply {}
+    }
+    if action >= 11 && action <= 15 {
+        let cleared = state.cleared
+        state = initial(net)
+        state.room = (action - 10).to_u8()
+        state.cleared = cleared
+        state.unlocked = ready(net, state)
+        return Reply {}
+    }
+    if state.completed { return Reply {} }
+    if action == 2 {
+        if state.unlocked && ready(net, state) {
+            state.completed = true
+            state.cleared = state.cleared | (1 << (state.room - 1))
+            return Reply { kind: .Won }
+        }
+        return Reply {}
+    }
+    let reply = interact(net, mut state, action, input)
+    state.unlocked = ready(net, state)
+    reply
 }
 
 // The frame persists in Blood memory across calls. Only Blood writes its header.
@@ -41,6 +71,20 @@ pub fn step(action: u32, input: [u8], mut frame: [u8]) -> u32
         gateway: Ip { host: frame[0], ..net.client },
         unlocked: frame[1] == 1,
         completed: frame[2] == 1,
+        room: frame[4],
+        cleared: frame[5],
+        tide: Tide { host: frame[6] },
+        pumps: Pumps {
+            sensor: frame[7] == 1,
+            unit: match frame[8] { 1 => .Failed, 2 => .Running, _ => .Stopped },
+            enabled: frame[9] == 1,
+        },
+        roles: Roles { editor: frame[10] == 1, reader: frame[11] == 1, stock: frame[12] == 1 },
+        beacon: Beacon {
+            live: frame[13],
+            staged: frame[14],
+            trial: match frame[15] { 1 => .Failed, 2 => .Passed, _ => .Pending },
+        },
     }
     let reply = act(net, mut state, action, input)
     let size = HEADER + reply.text.len()
@@ -51,6 +95,18 @@ pub fn step(action: u32, input: [u8], mut frame: [u8]) -> u32
     frame[3] = match reply.kind {
         .Line => 0, .Rejected => 1, .Clear => 2, .Unreachable => 3, .Won => 4,
     }
+    frame[4] = state.room
+    frame[5] = state.cleared
+    frame[6] = state.tide.host
+    frame[7] = flag(state.pumps.sensor)
+    frame[8] = match state.pumps.unit { .Stopped => 0, .Failed => 1, .Running => 2 }
+    frame[9] = flag(state.pumps.enabled)
+    frame[10] = flag(state.roles.editor)
+    frame[11] = flag(state.roles.reader)
+    frame[12] = flag(state.roles.stock)
+    frame[13] = state.beacon.live
+    frame[14] = state.beacon.staged
+    frame[15] = match state.beacon.trial { .Pending => 0, .Failed => 1, .Passed => 2 }
     for i in 0..reply.text.len() { frame[HEADER + i] = std.text.byte(reply.text, i) }
     size.to_u32()
 }

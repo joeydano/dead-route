@@ -5,6 +5,12 @@ priv struct State {
     gateway: Ip
     unlocked: bool
     completed: bool
+    room: u8 = 1
+    cleared: u8 = 0
+    tide: Tide = Tide {}
+    pumps: Pumps = Pumps {}
+    roles: Roles = Roles {}
+    beacon: Beacon = Beacon {}
 }
 
 priv fn initial(net: Station) -> State {
@@ -24,6 +30,10 @@ priv struct Reply {
 }
 
 priv fn reject(reason: str) -> Reply { Reply { kind: .Rejected, text: reason.clone() } }
+
+priv fn unknown() -> Reply {
+    reject("Unknown command or extra arguments. Type help for supported commands.")
+}
 
 priv fn ping(net: Station, state: State, target: Ip) -> Reply {
     let route = path(net, state.gateway, target)
@@ -52,8 +62,7 @@ priv fn replace_gateway(net: Station, mut state: State, gateway: Ip) -> Reply {
     }
 
     state.gateway = gateway
-    state.unlocked = authorized(net, gateway)
-    let status = if state.unlocked { "Controller online. Door unlocked." }
+    let status = if authorized(net, gateway) { "Controller online. Door unlocked." }
                  else { "Controller unreachable. Door locked." }
     Reply { text: "Default route via ${address(gateway)} dev eth0.\n$status" }
 }
@@ -62,11 +71,22 @@ priv fn command(net: Station, mut state: State, input: str) -> Reply
     requires input.len() <= MAX_COMMAND
 {
     let words = std.text.split_whitespace(input)
+    if words.len() == 1 && words[0] == "clear" { return Reply { kind: .Clear } }
+    match state.room {
+        1 => relay_command(net, mut state, words.view_of()),
+        2 => tide_command(mut state.tide, words.view_of()),
+        3 => pump_command(mut state.pumps, words.view_of()),
+        4 => access_command(mut state.roles, words.view_of()),
+        5 => release_command(mut state.beacon, words.view_of()),
+        _ => reject("Invalid station."),
+    }
+}
+
+priv fn relay_command(net: Station, mut state: State, words: [str]) -> Reply {
     let count = words.len()
     if count == 1 && words[0] == "help" {
         return Reply { text: "help  ·  Show these commands\nip addr  ·  View this station's address\nip route  ·  View connected and default routes\nping <IPv4>  ·  Send one simulated probe\nip route replace default via <IPv4>  ·  Change gateway\nclear  ·  Clear the display\n\nPing checks for a reply from a device. The door checks\nthe controller service separately." }
     }
-    if count == 1 && words[0] == "clear" { return Reply { kind: .Clear } }
     if count == 2 && words[0] == "ip" {
         if words[1] == "addr" {
             return Reply { text: "eth0  UP\n  inet ${address(net.client)}/24" }
@@ -86,5 +106,5 @@ priv fn command(net: Station, mut state: State, input: str) -> Reply
         if probe { return ping(net, state, ip) }
         return replace_gateway(net, mut state, ip)
     }
-    reject("Unknown command or extra arguments. Type help for supported commands.")
+    unknown()
 }
