@@ -5,7 +5,9 @@ priv const MAX_COMMAND: u64 = 256
 
 priv fn flag(value: bool) -> u8 { if value { 1 } else { 0 } }
 
-priv fn act(net: Station, mut state: State, action: u32, input: [u8]) -> Reply {
+priv fn act(net: Station, mut state: State, action: u32, input: [u8]) -> Reply
+    ensures { r => r.kind != .Won || (action == 2 && state.unlocked && state.completed) }
+{
     if action == 0 {
         state = initial(net)
         return Reply {}
@@ -30,7 +32,9 @@ priv fn act(net: Station, mut state: State, action: u32, input: [u8]) -> Reply {
 
 // The frame persists in Blood memory across calls. Only Blood writes its header.
 // On insufficient capacity return zero without committing any change.
-pub fn step(action: u32, input: [u8], mut frame: [u8]) -> u32 {
+pub fn step(action: u32, input: [u8], mut frame: [u8]) -> u32
+    ensures { used => used == 0 || (used.to_u64() >= HEADER && used.to_u64() <= frame.len()) }
+{
     if frame.len() < HEADER { return 0 }
     let net = station()
     let state = State {

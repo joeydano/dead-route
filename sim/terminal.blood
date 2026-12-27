@@ -58,7 +58,9 @@ priv fn replace_gateway(net: Station, mut state: State, gateway: Ip) -> Reply {
     Reply { text: "Default route via ${address(gateway)} dev eth0.\n$status" }
 }
 
-priv fn command(net: Station, mut state: State, input: str) -> Reply {
+priv fn command(net: Station, mut state: State, input: str) -> Reply
+    requires input.len() <= MAX_COMMAND
+{
     let words = std.text.split_whitespace(input)
     let count = words.len()
     if count == 1 && words[0] == "help" {

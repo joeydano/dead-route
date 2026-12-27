@@ -1,0 +1,44 @@
+namespace game
+
+test "generated command bytes are bounded and never complete the mission" (seed: u64) {
+    let tape = std.tape.fresh(seed)
+    let frame: [u8; 1024] = [0; 1024]
+    let _ = step(0, "", mut frame)
+    if tape.bool() {
+        let _ = step(1, "ip route replace default via 192.168.10.1", mut frame)
+    }
+    let host = frame[0]
+    let door = frame[1]
+    let input = tape.bytes(300)
+    let used = step(1, input, mut frame)
+    assert used.to_u64() >= HEADER && used.to_u64() <= frame.len()
+    assert frame[2] == 0 && frame[3] != 4
+    if input.len() > MAX_COMMAND { assert frame[3] == 1 }
+    if frame[3] == 1 {
+        assert frame[0] == host
+        assert frame[1] == door
+    }
+    std.bytes.validate_utf8(frame[HEADER..used.to_u64()])?
+}
+
+test "generated sequences preserve door and completion invariants" (seed: u64) {
+    let tape = std.tape.fresh(seed)
+    let net = station()
+    let state = initial(net)
+    for _ in 0..32 {
+        let before = state
+        let reply = match tape.pick(7) {
+            0 => act(net, mut state, 0, ""),
+            1 => act(net, mut state, 2, ""),
+            2 => submit(mut state, "ip route replace default via 192.168.10.1"),
+            3 => submit(mut state, "ip route replace default via 192.168.10.${tape.pick(320)}"),
+            4 => submit(mut state, "ping 192.168.20.15"),
+            5 => submit(mut state, "clear"),
+            _ => submit(mut state, tape.ascii(52)),
+        }
+        assert state.unlocked == authorized(net, state.gateway)
+        assert !state.completed || state.unlocked
+        assert (reply.kind == .Won) == (state.completed && !before.completed)
+        if reply.kind is .Rejected | .Unreachable | .Clear { assert state == before }
+    }
+}

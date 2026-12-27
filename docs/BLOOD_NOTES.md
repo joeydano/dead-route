@@ -42,3 +42,11 @@ The adapter allocates 1,296 bytes once per instance. The first 257 bytes are inp
 ## Test host note
 
 On this Linux host Node 24.21.0’s `execFileSync` with `input: Buffer.alloc(3)` timed out waiting for the native runner to finish reading stdin. A regular file worked. The parity test uses asynchronous `execFile` with explicit `stdin.end(wire)` and a timeout. No compiler defect established.
+
+## Compiler-checked conventions used here
+
+- `priv` free functions are visible by bare name to sibling files in the same package and namespace. The only symbol the test host needs is the public `game.step` function. The WASM root forwards to the same function.
+- Arrays use `[0; 4]` with a declared element type and can be borrowed as mutable slices. Write an exclusive argument as `mut frame`. Byte lengths use `.len()`. String interpolation of a field needs braces.
+- `std.text.from_utf8_slice` can fail with `std.Malformed`. Match it explicitly at the boundary. `std.text.split_whitespace` handles repeated whitespace. Check operand counts before indexing.
+- `requires` and `ensures { result => ... }` are runtime contracts. The parser budget, completion event and frame size contracts compile for native and wasm32. These tests exercise them, without claiming a formal proof.
+- Seeded tests taking `(seed: u64)` can construct `std.tape.fresh(seed)` on the native engine. The separate `mut t: std.Tape` test parameter is VM-only. Select the generated cases with `-k generated` for seed sweeps. An unfiltered `--seeds` run skips unseeded tests, so run the regular suite too.

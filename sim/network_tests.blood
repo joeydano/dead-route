@@ -38,3 +38,12 @@ test "forwarding, a return route and a healthy service are distinct requirements
     assert path(net, net.router, net.controller) == .Routed
     assert !authorized(net, net.router)
 }
+
+test "generated addresses round trip through decimal text" (seed: u64) {
+    let tape = std.tape.fresh(seed)
+    let ip = Ip {
+        a: tape.pick(256).to_u8(), b: tape.pick(256).to_u8(),
+        c: tape.pick(256).to_u8(), host: tape.pick(256).to_u8(),
+    }
+    assert parse_ip(address(ip)) == .Some(ip)
+}
