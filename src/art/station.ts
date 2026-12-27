@@ -73,6 +73,28 @@ function skyline(p: Pixels) {
   p.glow(230, 40, 88, 44, '#45e2ff13')
 }
 
+// Windblown rain is confined to the three panes. Each streak leaves the
+// window before wrapping to the top of the next cycle.
+export const RAIN = { x: 177, y: 18, width: 112, height: 36, frames: 16 }
+export function rainSheet() {
+  const { width, height, frames } = RAIN
+  const p = new Pixels(width, height * frames)
+  const rnd = randomSequence(17)
+  for (let i = 0; i < 33; i++) {
+    const start = rnd(width + 12)
+    const phase = rnd(frames)
+    for (let f = 0; f < frames; f++) {
+      for (let j = 0; j < 4; j++) {
+        const y = ((f + phase) % frames) * 3 - j
+        const x = start - Math.floor(y / 3)
+        if (y < 0 || y >= height || x % 38 >= 34) continue
+        p.rect(x, f * height + y, 1, 1, j === 0 ? '#b0eeff59' : '#8ae0ff23')
+      }
+    }
+  }
+  return p.canvas
+}
+
 function rackRow(p: Pixels) {
   const rnd = randomSequence(563)
   for (let n = 0; n < 3; n++) {
@@ -135,6 +157,12 @@ function lockers(p: Pixels) {
     for (let i = 0; i < 2; i++) p.rect(x + 6, 70 + i * 3, 17, 1, '#0b1327')
     p.rect(x + 4, 79, 21, 1, '#0a1320')
   }
+  // A faded work order taped to the service locker.
+  p.rect(311, 50, 10, 13, '#0e1b2c')
+  p.rect(310, 49, 10, 13, '#708388')
+  p.rect(312, 48, 6, 3, '#bb9151')
+  for (let j = 0; j < 4; j++) p.rect(312, 53 + j * 2, j === 3 ? 3 : 6, 1, '#495e6b')
+  p.label(366, 55, '01', '#7595a3', 2)
   p.glow(345, 26, 47, 44, '#27c5ff3a')
 }
 

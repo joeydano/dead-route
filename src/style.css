@@ -229,7 +229,7 @@ dialog::backdrop { background: #010712ac }
 .panel-foot button { font-size: 14px; color: #ffd091 }
 .panel-head button:hover, .panel-foot button:hover { color: #fff }
 #ending {
-  width: min(550px, 92vw);
+  width: min(618px, 92vw);
   padding: 34px 36px;
   border-top: 3px solid var(--mint);
   background: linear-gradient(135deg,#10272c,#0e1924 58%);
@@ -248,17 +248,21 @@ dialog::backdrop { background: #010712ac }
   font-size: 14px;
   text-align: center;
 }
-#route li { position: relative; width: 26% }
-#route span { display: block; margin-top: 4px; color: var(--mint); font: 13px var(--mono) }
+#route li { position: relative; width: 21% }
+#route #router { width: 40% }
+#route li > span { display: block; margin-top: 4px; color: #86d9ff; font: 13px var(--mono) }
+#route .remote { color: var(--mint) }
+#router .remote { border-left: 1px solid #497077; margin-left: 2px; padding-left: 8px }
 #route li + li::before {
   content: '⇄';
   position: absolute;
-  left: -21%;
+  left: -23%;
   top: 50%;
   transform: translate(-50%, -50%);
   color: #78b1ad;
   font: 24px/1 sans-serif;
 }
+#route #router::before { left: -12% }
 #replay { margin-top: 26px; background: var(--mint); color: #08251f; padding: 0 20px; min-height: 44px }
 #replay:hover { background: #adffdf }
 #replay:focus-visible { outline-color: var(--mint) }
@@ -289,7 +293,11 @@ dialog::backdrop { background: #010712ac }
   .console-info { font-size: 11px }
   #ending { padding: 18px }
   #ending p { font-size: 14px }
-  #route span { font-size: min(2.5vw, 12px) }
+  #route li { width: 26% }
+  #route #router { width: 26% }
+  #route li > span { font-size: min(2.5vw, 12px) }
+  #router .remote { display: block; border: 0; margin: 2px 0 0; padding: 0 }
+  #route #router::before { left: -21% }
   #route li + li::before { font-size: 15px }
 }
 @media (prefers-reduced-motion: reduce) {

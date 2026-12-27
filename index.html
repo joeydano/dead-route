@@ -61,7 +61,7 @@
         </div>
         <div class="console-info">
           <span>Controller <strong>192.168.20.15</strong></span>
-          <b class="signal">OFFLINE</b>
+          <b class="signal" aria-live="polite">OFFLINE</b>
         </div>
         <div class="screen">
           <div id="transcript" role="log" aria-label="Terminal output" tabindex="0"></div>
@@ -74,6 +74,7 @@
         <p id="terminal-hint" role="status" hidden></p>
         <div class="panel-foot">
           <span>↑ ↓ History</span>
+          <span>Simulated admin access</span>
           <button id="console-hint">Hint</button>
         </div>
       </dialog>
@@ -82,8 +83,8 @@
         <h2 id="end-title">Relay restored</h2>
         <ol id="route" aria-label="Request and reply">
           <li>Console <span>192.168.10.20</span></li>
-          <li>Router <span>192.168.10.1</span></li>
-          <li>Controller <span>192.168.20.15</span></li>
+          <li id="router">Router <span>192.168.10.1 <span class="remote">192.168.20.1</span></span></li>
+          <li>Controller <span class="remote">192.168.20.15</span></li>
         </ol>
         <p>The console could reach the router directly because both were on 192.168.10.0/24. Traffic to 192.168.20.15 needed a gateway. The old gateway never answered. The router at 192.168.10.1 forwarded the request and the controller had a route back.</p>
         <button id="replay" autofocus>Replay <span aria-hidden="true">↻</span></button>

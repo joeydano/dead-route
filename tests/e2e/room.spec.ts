@@ -26,10 +26,14 @@ async function boot(page: Page) {
   await expect(page.locator('canvas')).toBeInViewport({ ratio: 1 })
 }
 
+async function capture(page: Page) {
+  const rect = (await page.locator('canvas').boundingBox())!
+  return PNG.sync.read(await page.screenshot({ clip: rect }))
+}
+
 // Locate the orange hard hat from the rendered pixels, independent of internal coordinates.
 async function position(page: Page) {
-  const rect = (await page.locator('canvas').boundingBox())!
-  const { data, width, height } = PNG.sync.read(await page.screenshot({ clip: rect }))
+  const { data, width, height } = await capture(page)
   let left = width, right = 0, top = height
   for (let i = 0; i < data.length; i += 4) {
     if (data[i] !== 255 || data[i + 1] !== 138 || data[i + 2] !== 40) continue
@@ -88,6 +92,7 @@ async function finish(page: Page) {
   await walk(page, 'd', 3408)
   await expect(page.getByRole('heading', { name: 'Relay restored' })).toBeVisible()
   await expect(page.locator('#ending')).toContainText('192.168.10.0/24')
+  await expect(page.locator('#router')).toContainText('192.168.10.1 192.168.20.1')
   await expect(page.locator('#replay')).toBeFocused()
   await page.keyboard.press('Enter')
   await page.clock.runFor(64)
@@ -135,6 +140,7 @@ test('R1–R7 • inspect the fault, repair, cross and replay', async ({ page })
   const priorRequests = requests.length
   await submit(page, 'help')
   await expect(log).toContainText('ip route replace default via <IPv4>')
+  await expect(log).toContainText('the controller service separately.')
   await submit(page, 'ip addr')
   await expect(log).toContainText('192.168.10.20/24')
   await submit(page, 'ping 192.168.10.1')
@@ -280,6 +286,45 @@ test('R1–R3 • reach the console from the rack without obscuring the technici
   await expect(prompt).toHaveText('E Use console')
   await walk(page, 'd', 1104)
   await expect(prompt).toBeHidden()
+})
+
+test('R5 • the shutter follows the lock and respects reduced motion', async ({ page }) => {
+  await boot(page)
+  await approachConsole(page)
+  const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  // Look inside the shutter, away from the warning lights on its frame.
+  function door({ data, width, height }: PNG) {
+    let lock = 0, arrows = 0
+    for (let y = 134; y < 157; y++) {
+      for (let x = 438; x < 471; x++) {
+        const i = 4 * (Math.round(y * height / 264) * width + Math.round(x * width / 496))
+        if (data[i]! > 200 && data[i + 1]! < 120) lock++
+        if (data[i + 1]! > 205 && data[i + 2]! > 150) arrows++
+      }
+    }
+    return { lock: lock > 40, arrows: arrows > 40 }
+  }
+  const closed = { lock: true, arrows: false }
+  const open = { lock: false, arrows: true }
+  const start = await capture(page)
+  expect(door(start)).toEqual(closed)
+  await page.clock.runFor(704)
+  expect(start.data.equals((await capture(page)).data)).toBe(reduced)
+  await openTerminal(page)
+  await submit(page, repair)
+  await closeTerminal(page)
+  await page.clock.runFor(64)
+  const early = await capture(page)
+  expect(door(early)).toEqual(reduced ? open : closed)
+  await page.clock.runFor(640)
+  const settled = await capture(page)
+  expect(door(settled)).toEqual(open)
+  expect(early.data.equals(settled.data)).toBe(reduced)
+  await openTerminal(page)
+  await submit(page, 'ip route replace default via 192.168.10.99')
+  await closeTerminal(page)
+  await page.clock.runFor(64)
+  expect(door(await capture(page))).toEqual(closed)
 })
 
 test('missing WASM gives a readable startup error', async ({ page }) => {

@@ -64,7 +64,7 @@ priv fn command(net: Station, mut state: State, input: str) -> Reply
     let words = std.text.split_whitespace(input)
     let count = words.len()
     if count == 1 && words[0] == "help" {
-        return Reply { text: "help  ·  Show these commands\nip addr  ·  View this station's address\nip route  ·  View connected and default routes\nping <IPv4>  ·  Send one simulated probe\nip route replace default via <IPv4>  ·  Change gateway\nclear  ·  Clear the display" }
+        return Reply { text: "help  ·  Show these commands\nip addr  ·  View this station's address\nip route  ·  View connected and default routes\nping <IPv4>  ·  Send one simulated probe\nip route replace default via <IPv4>  ·  Change gateway\nclear  ·  Clear the display\n\nPing checks for a reply from a device. The door checks\nthe controller service separately." }
     }
     if count == 1 && words[0] == "clear" { return Reply { kind: .Clear } }
     if count == 2 && words[0] == "ip" {

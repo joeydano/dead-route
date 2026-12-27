@@ -2,11 +2,12 @@ import Phaser from 'phaser'
 import { CABLE } from './art/deck.ts'
 import { consoleTexture, doorTexture, shutterTexture } from './art/fixtures.ts'
 import { INK, Pixels } from './art/pixels.ts'
-import { stationTexture } from './art/station.ts'
+import { RAIN, rainSheet, stationTexture } from './art/station.ts'
 import { FACING, FRAME_H, FRAME_W, technicianSheet, type Facing } from './art/technician.ts'
 import { DESK, START, TARGETS, type Target } from './layout.ts'
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
+const drops = Array.from({ length: RAIN.frames }, (_, i) => 'rain' + i)
 
 function marker() {
   const p = new Pixels(15, 17)
@@ -22,6 +23,10 @@ function marker() {
 function textures(scene: Phaser.Scene) {
   const textures = scene.textures
   textures.addCanvas('station', stationTexture())
+  const rain = textures.addCanvas('rain', rainSheet())!
+  for (const [i, name] of drops.entries()) {
+    rain.add(name, 0, 0, i * RAIN.height, RAIN.width, RAIN.height)
+  }
   textures.addCanvas('console', consoleTexture(false))
   textures.addCanvas('console-on', consoleTexture(true))
   textures.addCanvas('gate', doorTexture(false))
@@ -57,6 +62,7 @@ const trail = CABLE.slice(1).flatMap(([x, y], i) => {
 }).reverse()
 
 export class Scenery {
+  private readonly rain: Phaser.GameObjects.Image
   private readonly player: Phaser.GameObjects.Sprite
   private readonly shadow: Phaser.GameObjects.Image
   private readonly door: Phaser.GameObjects.Image
@@ -72,6 +78,7 @@ export class Scenery {
     textures(scene)
     const image = (x: number, y: number, texture: string) => scene.add.image(x, y, texture).setOrigin(0)
     image(0, 0, 'station')
+    this.rain = image(RAIN.x, RAIN.y, 'rain').setFrame(drops[0]!)
     this.door = image(376, 76, 'gate')
     this.shutter = image(432, 119, 'shutter')
     this.led = scene.add.image(97, 50, 'led')
@@ -118,6 +125,8 @@ export class Scenery {
 
   animate(now: number, near?: Target) {
     const still = motion.matches
+    const frame = drops[still ? 0 : Math.floor(now / 80) % RAIN.frames]!
+    if (this.rain.frame.name !== frame) this.rain.setFrame(frame)
     const elapsed = this.openedAt === undefined ? -1 : now - this.openedAt
     this.led.setAlpha(still || now % 1800 < 1180 ? 1 : 0.15)
     for (const { key, icon } of this.markers) {

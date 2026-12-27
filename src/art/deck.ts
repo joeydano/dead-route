@@ -44,6 +44,26 @@ function cable(p: Pixels) {
   }
 }
 
+// Bake the spill from the two window lamps into the deck, including the
+// broken reflections on the metal. No per-frame lights or filters.
+function windowLight(p: Pixels, x: number) {
+  const light = p.ctx.createLinearGradient(0, 69, 0, 164)
+  light.addColorStop(0, '#66e6ff21')
+  light.addColorStop(1, '#4baafa00')
+  for (let d = 0; d < 95; d++) {
+    const left = x - 10 - Math.floor(d / 2)
+    p.rect(left, 69 + d, 20 + Math.floor(d / 3), 1, light)
+    p.rect(left - 4, 69 + d, 2, 1, light)
+  }
+  p.glow(x - 17, 115, 45, 49, '#19c7ff19')
+  const rnd = randomSequence(x)
+  for (let i = 0; i < 25; i++) {
+    const d = rnd(54)
+    const y = 92 + d
+    if ((y - 64) % 22 > 1) p.rect(x - 21 - d / 3 + rnd(22), y, 2 + rnd(9), 1, '#98d9ff12')
+  }
+}
+
 export function deck(p: Pixels) {
   const rnd = randomSequence(31)
   p.rect(0, 0, WIDTH, HEIGHT, '#0b1420')
@@ -100,6 +120,8 @@ export function deck(p: Pixels) {
   p.glow(322, 105, 82, 124, '#1689ba23')
   p.glow(270, 177, 191, 85, '#28236325')
   p.glow(91, 184, 57, 36, '#608bb941')
+  windowLight(p, 204)
+  windowLight(p, 262)
 
   // Points of contact stay darker than the surrounding spill.
   p.glow(245, 148, 69, 25, '#000510de')
