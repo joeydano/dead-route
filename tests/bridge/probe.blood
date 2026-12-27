@@ -1,0 +1,21 @@
+namespace bridge;
+
+@export("bridge_echo")
+pub fn echo(input: [u8], mut output: [u8]) -> u32 {
+    if input.len() > 256 { return 0 }
+    let message = std.text.from_utf8_slice(input) ?? ""
+    let reply = "Received · $message"
+    if reply.len() > output.len() { return 0 }
+    for i in 0..reply.len() { output[i] = std.text.byte(reply, i) }
+    reply.len().to_u32()
+}
+
+// A call from the root keeps the second export reachable.
+@export("bridge_root")
+pub fn root(value: u32) -> u32 {
+    if value == 0 {
+        let scratch: [u8; 16] = [0; 16]
+        return echo("ok", mut scratch)
+    }
+    value ^ 42
+}

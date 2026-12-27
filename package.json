@@ -1,0 +1,23 @@
+{
+  "name": "dead-route",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "phaser": "4.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  },
+  "scripts": {
+    "blood": "node scripts/blood.mjs",
+    "test:bridge": "node scripts/blood.mjs probe && PLAYWRIGHT_BROWSERS_PATH=0 node tests/bridge/check.mjs",
+    "typecheck": "tsc --noEmit"
+  }
+}

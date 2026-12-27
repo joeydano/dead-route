@@ -1,0 +1,12 @@
+# Local toolchains, compiler cache and dependencies
+.tools/
+node_modules/
+# Generated builds
+public/*.wasm
+dist/
+# Browser tests
+test-results/
+playwright-report/
+blob-report/
+*.tsbuildinfo
+tests/bridge/*.wasm
