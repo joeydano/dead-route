@@ -2,6 +2,10 @@
 # Optional project-local toolchain. No sudo, rpm installation or shell profile edits.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ $# -gt 1 || ( $# -eq 1 && $1 != --fedora-llvm ) ]]; then
+  echo "Usage: bash scripts/setup-tools.sh [--fedora-llvm]" >&2
+  exit 1
+fi
 mkdir -p .tools/downloads
 version=0.0.25
 case "$(uname -s)-$(uname -m)" in
@@ -27,15 +31,26 @@ if [[ ! -x .tools/blood/blood ]]; then
   mkdir -p .tools/blood
   tar -xzf ".tools/downloads/$file" -C .tools/blood
 fi
-.tools/blood/blood --version
-if [[ ${1:-} == --fedora-llvm ]]; then
+installed="$(.tools/blood/blood --version)"
+echo "$installed"
+if [[ "$installed" != "blood $version" && "$installed" != "blood $version "* ]]; then
+  echo "Expected Blood $version in .tools/blood. Move the existing toolchain aside before retrying." >&2
+  exit 1
+fi
+if [[ ${1:-} == --fedora-llvm && ( ! -x .tools/llvm/usr/bin/clang || ! -x .tools/llvm/usr/bin/wasm-ld ) ]]; then
   # Fedora 45 x86_64 with the matching system llvm-libs already present.
+  if [[ "$host" != linux-x86_64 || ! -e /etc/fedora-release ]]; then
+    echo "--fedora-llvm requires Fedora on x86-64." >&2
+    exit 1
+  fi
   dir="$(mktemp -d "$PWD/.tools/downloads/llvm.XXXXXXXX")"
   dnf --repo=fedora --repo=updates download --destdir="$dir" \
     clang.x86_64 clang-libs.x86_64 clang-resource-filesystem.x86_64 lld.x86_64 lld-libs.x86_64
   mkdir -p .tools/llvm
   rpmkeys --checksig "$dir"/*.rpm
   (cd .tools/llvm && for file in "$dir"/*.rpm; do rpm2cpio "$file" | cpio -id --quiet; done)
+fi
+if [[ -d .tools/llvm/usr/bin ]]; then
   export PATH="$PWD/.tools/llvm/usr/bin:$PATH"
   export LD_LIBRARY_PATH="$PWD/.tools/llvm/usr/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi

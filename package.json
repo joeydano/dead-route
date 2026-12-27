@@ -20,6 +20,7 @@
     "vite": "8.4.6"
   },
   "scripts": {
+    "setup:browsers": "PLAYWRIGHT_BROWSERS_PATH=0 playwright install chromium firefox",
     "blood": "node scripts/blood.mjs",
     "test:bridge": "node scripts/blood.mjs probe && PLAYWRIGHT_BROWSERS_PATH=0 node tests/bridge/check.mjs",
     "typecheck": "tsc --noEmit",
