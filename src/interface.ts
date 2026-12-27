@@ -76,6 +76,9 @@ export class Interface {
       fullscreen.setAttribute('aria-label', document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen')
     }, options)
     this.reset()
+  }
+
+  ready() {
     get<HTMLButtonElement>('hint').disabled = false
     get('startup').hidden = true
   }

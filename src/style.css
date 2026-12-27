@@ -181,7 +181,8 @@ dialog::backdrop { background: #010712ac }
   color: #ffbd6d;
 }
 #transcript {
-  height: min(36dvh, 330px);
+  /* Fit the welcome text and help together, even with the hint tray open. */
+  height: clamp(144px, 94dvh - 300px, 364px);
   scrollbar-width: thin;
   scrollbar-color: #344255 transparent;
   overflow: auto;

@@ -41,7 +41,10 @@ export class RelayRoom extends Phaser.Scene {
       this.ui.dispose()
       this.sim.dispose()
     })
-    this.game.events.once(Phaser.Core.Events.POST_RENDER, () => performance.mark('relay-ready'))
+    this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
+      this.ui.ready()
+      performance.mark('relay-ready')
+    })
   }
 
   private apply(state: Snapshot) {

@@ -12,13 +12,23 @@ async function walk(page: Page, key: string, ms: number) {
   await page.clock.runFor(48)
 }
 
+async function firstFrame(page: Page) {
+  // The network and WebAssembly compiler run outside the virtual clock.
+  // Step through startup until Phaser has actually drawn the room.
+  await expect.poll(async () => {
+    await page.clock.runFor(64)
+    return page.locator('#hint').isEnabled()
+  }, { intervals: [10, 20, 40, 80] }).toBe(true)
+  await page.clock.runFor(64)
+  await expect(page.locator('#startup')).toBeHidden()
+}
+
 async function boot(page: Page) {
   const epoch = new Date('2026-01-01T00:00:00Z')
   await page.clock.install({ time: epoch })
   await page.clock.pauseAt(new Date(epoch.getTime() + 2000))
   await page.goto('./')
-  await page.clock.runFor(150)
-  await expect(page.locator('#startup')).toBeHidden()
+  await firstFrame(page)
   await expect(page.locator('#objective')).toHaveText(initial)
   await expect(page.locator('footer .signal')).toHaveText('OFFLINE')
   await expect(page.locator('#controls')).toBeInViewport({ ratio: 1 })
@@ -201,7 +211,7 @@ test('R5–R7 • smoke • repair without ping, relock, reopen and replay', asy
   await openTerminal(page)
   await submit(page, repair)
   await page.reload()
-  await page.clock.runFor(150)
+  await firstFrame(page)
   await expect(page.locator('footer .signal')).toHaveText('OFFLINE')
   await expect(page.locator('#terminal')).toBeHidden()
   await expect(page.locator('#prompt')).toBeHidden()
@@ -212,6 +222,9 @@ test('R3–R4 • markup, input bounds, history, clear and scrollback', async ({
   await approachConsole(page)
   await openTerminal(page)
   const log = page.getByRole('log')
+  await submit(page, 'help')
+  await expect(log.getByText(/The door shares/)).toBeInViewport({ ratio: 1 })
+  await expect(log.getByText(/Ping checks for a reply/)).toBeInViewport({ ratio: 1 })
   const payload = '<img src="x" onerror="alert(1)">'
   await submit(page, payload)
   await expect(log).toContainText(payload)

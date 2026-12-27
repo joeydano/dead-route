@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 
-const server = await createServer({ server: { port: 0 } })
+// This probe imports only the local adapter. Never replace a running game
+// server's optimized Phaser bundle when the probe starts or shuts down.
+const server = await createServer({
+  cacheDir: '.tools/vite-bridge',
+  optimizeDeps: { noDiscovery: true, include: [] },
+  server: { port: 0, hmr: false, watch: null },
+})
 await server.listen()
 let browser
 try {
