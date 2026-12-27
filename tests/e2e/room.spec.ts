@@ -334,3 +334,12 @@ test('missing WASM gives a readable startup error', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('game.wasm (HTTP 404)')
   await expect(page.locator('canvas')).toHaveCount(0)
 })
+
+test('an HTML fallback in place of WASM identifies the broken asset', async ({ page }) => {
+  await page.route('**/dead-route/game.wasm', route => route.fulfill({
+    status: 200, contentType: 'text/html', body: '<!doctype html><title>Game</title>',
+  }))
+  await page.goto('./')
+  await expect(page.getByRole('alert')).toContainText('game.wasm is not a valid WebAssembly module')
+  await expect(page.locator('canvas')).toHaveCount(0)
+})

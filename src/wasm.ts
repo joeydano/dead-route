@@ -17,9 +17,16 @@ export function bindBlood(module: WebAssembly.Module) {
 }
 
 export async function loadBlood(url: string) {
-  const response = await fetch(url)
+  const response = await fetch(url).catch(cause => {
+    throw Error(`Unable to load ${url}. Check the local server and reload.`, { cause })
+  })
   if (!response.ok) throw Error(`Unable to load ${url} (HTTP ${response.status})`)
-  return bindBlood(await WebAssembly.compile(await response.arrayBuffer()))
+  // Some static hosts return a fallback HTML page with a successful status.
+  const bytes = await response.arrayBuffer()
+  const module = await WebAssembly.compile(bytes).catch(cause => {
+    throw Error(`${url} is not a valid WebAssembly module. Check the build and reload.`, { cause })
+  })
+  return bindBlood(module)
 }
 
 // The host owns this allocation. A call into Blood can grow memory, detaching
