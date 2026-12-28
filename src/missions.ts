@@ -38,7 +38,7 @@ export const missions: Record<Station, Mission> = {
     result: 'Relay restored',
     diagram: [['Console', '192.168.10.20'], ['Router', '192.168.10.1', '192.168.20.1'], ['Controller', '192.168.20.15']],
     lesson: 'The console could reach the router directly because both were on 192.168.10.0/24. Traffic to 192.168.20.15 needed a gateway. The old gateway never answered. The router at 192.168.10.1 forwarded the request and the controller had a route back.',
-    radio: 'Meridian calling. We hear you now. The harbor is sending yesterday’s tide readings.',
+    radio: 'Meridian calling. We hear you now. The crew at the relay can get through the security door.',
   },
   2: {
     title: 'False Bearing',
@@ -59,7 +59,7 @@ export const missions: Record<Station, Mission> = {
     result: 'Tide feed restored',
     diagram: [['Name', 'tide.harbor.test'], ['A record', '192.168.30.42'], ['Receiver', 'Live tide']],
     lesson: 'The name still pointed at .41. That machine answered pings but only served the archive. You changed the DNS A record to the address of the new receiver. The ferry can now use the same name to read the live tide.',
-    radio: 'Four meters and rising. We can make the basin if the pumps hold.',
+    radio: 'Four meters and rising. Those are live readings. We can plan our approach to the basin.',
   },
   3: {
     title: 'Cold Start',
@@ -80,7 +80,7 @@ export const missions: Record<Station, Mission> = {
     result: 'Pumps reporting',
     diagram: [['Input B', 'Sensor'], ['pump-watch', 'Running'], ['Next boot', 'Enabled']],
     lesson: 'The monitor failed because it had no pump readings. Connecting the sensor removed the cause. Starting the service restored readings now. Enabling it scheduled a start on future boots. The --now option did both if you used it.',
-    radio: 'Pressure steady. We’ve got a berth. Can your sorter clear the relief cargo?',
+    radio: 'Pressure steady. We can see the pumps from the wheelhouse again. Keep that channel open.',
   },
   4: {
     title: 'Paper Trail',
@@ -101,7 +101,7 @@ export const missions: Record<Station, Mission> = {
     result: 'Cargo cleared',
     diagram: [['Identity', 'sorter'], ['Only role', 'reader'], ['Permission', 'manifest.read']],
     lesson: 'The editor role let the sorter change a manifest it only needed to read. Here, roles add their permissions together. Giving it reader and removing every extra grant lets the sorter do its job while limiting what a mistake could change.',
-    radio: 'Crates are on the belt. There’s one last problem. We can’t see the harbor light.',
+    radio: 'The belt is moving. The sorter can read every cargo label, and the manifest stays in our hands.',
   },
   5: {
     title: 'First Light',
@@ -122,7 +122,7 @@ export const missions: Record<Station, Mission> = {
     result: 'Beacon online',
     diagram: [['Build', 'r14'], ['Lens test', 'V2 passed'], ['Live', 'r14']],
     lesson: 'The previous build targeted V1 optics. Even a build with a verified origin and passing checks can fail on different hardware. You staged r14 away from the live light, tested it on a V2 lens and promoted that same release.',
-    radio: 'Light in sight. Meridian turning toward the breakwater.',
+    radio: 'Light in sight. We can pick out the breakwater through the rain.',
   },
   6: {
     title: 'Sealed Pouch',
@@ -143,7 +143,7 @@ export const missions: Record<Station, Mission> = {
     result: 'Roster dispatched',
     diagram: [['Clinic key', 'iris · public'], ['Carrier', 'Encrypted copy'], ['Clinic', 'Private key']],
     lesson: 'You sealed the roster for the clinic with its public key. The clinic can use its private key to open it. A copy sealed for Stores would still be encrypted, but the clinic couldn’t read it. The seal alone doesn’t tell the clinic who sent it.',
-    radio: 'Clinic here. We can read the roster. We still need a signed release for crate 17.',
+    radio: 'Clinic here. We can read the roster. We’ll set up a bed for each crew member on the list.',
   },
   7: {
     title: 'Signed Orders',
@@ -164,7 +164,7 @@ export const missions: Record<Station, Mission> = {
     result: 'Order verified',
     diagram: [['Reel D', 'Issue 17'], ['Relief key', 'bell · public'], ['Release', 'Approved']],
     lesson: 'Relief signed this message with its private signing key. Its trusted public key verified the exact copy on reel D. The signature checks origin and integrity. You also needed the right issuer and issue number. Even yesterday’s order can carry a valid signature.',
-    radio: 'Crate 17 cleared. The mast crew needs a way to call the courier.',
+    radio: 'Relief confirms the order for crate 17. We’ve marked it for the clinic courier.',
   },
   8: {
     title: 'The Far End',
@@ -185,7 +185,7 @@ export const missions: Record<Station, Mission> = {
     result: 'Mast connected',
     diagram: [['Host', 'tern-72'], ['Keeper', 'dawn'], ['SSH', 'Session open']],
     lesson: 'The independent radio record matched the mast’s host key. Then the keeper’s agent signed a session proof with the local private key. The mast verified it against the public key authorized for keeper. Neither private key traveled over the link.',
-    radio: 'Mast in service. We can hear the clinic, but its secure scheduling page won’t load.',
+    radio: 'Mast in service. I can hear the clinic from up here. They’ve been waiting through the storm.',
   },
   9: {
     title: 'Chain of Light',
@@ -206,7 +206,7 @@ export const missions: Record<Station, Mission> = {
     result: 'Clinic link restored',
     diagram: [['Server leaf', 'c15 · clinic'], ['Intermediate', 'Bay'], ['Client trust', 'Port Root']],
     lesson: 'The server now presents c15 and the Bay intermediate. The client can validate a path to its trusted Port Root. It also checks that the certificate covers clinic.harbor.test, is current and permits server use. A valid chain alone could still lead to the wrong service.',
-    radio: 'Clinic booking confirmed. Nia is at the platform waiting for a pickup permit.',
+    radio: 'Clinic booking confirmed. The platform has a pickup slot for Nia and crate 17.',
   },
   10: {
     title: 'Shift Change',

@@ -23,6 +23,7 @@ export async function crossSignalHouse(page: Page) {
   await expect(message).toContainText('Clinic pouch loaded')
   await expect(page.locator('footer .signal')).toHaveText('LOADED')
   await walk(page, 's', 528)
+  await expect(page.locator('#notice')).toBeHidden()
   await walk(page, 'd', 1856)
   await next(page, 'Roster dispatched', 7)
 
@@ -79,6 +80,8 @@ export async function crossSignalHouse(page: Page) {
   await expect(last).toContainText('missing intermediate')
   await submit(page, 'cert list')
   await expect(last).toContainText('c15')
+  await expect(last).toContainText('Leaf tag')
+  await expect(last).toContainText('June 15, 2032')
   await submit(page, 'cert leaf c15')
   await expect(signal).toHaveText('UNVERIFIED')
   await submit(page, 'cert chain bay')

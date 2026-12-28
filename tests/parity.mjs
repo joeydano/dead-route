@@ -61,17 +61,24 @@ const signalHouse = [
   9, 'shift status', 'shift request fleet', 'shift request pickup', 'shift end', cross, 9,
   'shift request pickup', 8, cross, 9, 'shift request pickup', cross, cross, 'shift end',
 ]
+const radio = (answer) => ({ answer })
+const calls = [
+  'mast.route', 'mast.user', 'mast.compare', 'tide.root', 'tide.age', 'tide.name',
+  'storm.once', 'storm.sign', 'storm.both', 'cargo.login', 'cargo.read', 'cargo.permit',
+  'beacon.old', 'beacon.stamp', 'beacon.exact', 'mast.compare extra', '', 'x'.repeat(257),
+].map(radio)
 // Run both orders so intermediate rewards are independent of the itinerary.
-inputs.push(...campaign, ...signalHouse, reset, ...signalHouse, ...campaign)
+inputs.push(...campaign, ...calls, ...signalHouse, ...calls, reset, ...signalHouse,
+  radio('cargo.permit'), ...campaign, ...calls)
 for (let id = 11; id <= 20; id++) {
   inputs.push(id, 'clear', ' '.repeat(257), '💡'.repeat(65), 'help extra', '<i>x</i>', '', 3, 4, 5, 6, 7, 8, 9)
 }
 inputs.push(reset)
 
 const wire = Buffer.concat(inputs.map(item => {
-  const bytes = typeof item === 'string' ? Buffer.from(item) : Buffer.alloc(0)
+  const bytes = typeof item === 'number' ? Buffer.alloc(0) : Buffer.from(typeof item === 'string' ? item : item.answer)
   const header = Buffer.alloc(3)
-  header[0] = typeof item === 'string' ? submit : item
+  header[0] = typeof item === 'number' ? item : typeof item === 'object' ? 10 : submit
   header.writeUInt16LE(bytes.length, 1)
   return Buffer.concat([header, bytes])
 }))
@@ -95,6 +102,7 @@ for (const [index, item] of inputs.entries()) {
   const frame = native.subarray(offset + 2, offset + 2 + size)
   offset += 2 + size
   const actual = typeof item === 'string' ? sim.submit(item)
+    : typeof item === 'object' ? sim.answer(item.answer)
     : item === reset ? sim.reset() : item === cross ? sim.cross()
     : item >= 11 ? sim.visit(item - 10) : sim.use(['auxiliary', 'sensor', 'test', 'load', 'radio', 'fob', 'phrase'][item - 3])
   const cleared = Buffer.alloc(4)
@@ -110,11 +118,11 @@ for (const [index, item] of inputs.entries()) {
       actual.reel, Number(actual.verified), Number(actual.slip), Number(actual.trusted),
       ['none', 'west', 'dawn'].indexOf(actual.identity), Number(actual.connected),
       actual.leaf, ['none', 'bay', 'lab'].indexOf(actual.intermediate),
-      ['none', 'fob', 'phrase'].indexOf(actual.proof), Number(actual.permit), actual.certLamps]),
+      ['none', 'fob', 'phrase'].indexOf(actual.proof), Number(actual.permit), actual.certLamps, actual.answered]),
     Buffer.from(actual.text),
   ])
   if (!frame.equals(encoded)) {
-    console.error({ index, item, prior, native: [frame.subarray(0, 33), frame.toString('utf8', 33)], wasm: actual })
+    console.error({ index, item, prior, native: [frame.subarray(0, 34), frame.toString('utf8', 34)], wasm: actual })
     throw Error('Frame mismatch')
   }
   if (actual.kind === 'won') {
@@ -131,6 +139,10 @@ for (const [index, item] of inputs.entries()) {
       if (key !== 'kind' && key !== 'text') assert.equal(actual[key], prior[key], key)
     }
   }
+  if (typeof item === 'object' && item.answer === 'beacon.exact') {
+    assert.equal(actual.answered, actual.grid === 255 ? 248 : 0)
+  }
+  if (item === reset) assert.equal(actual.answered, 0)
 }
 assert.equal(offset, native.length)
 assert.equal(wins, 22)

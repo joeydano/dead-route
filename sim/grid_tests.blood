@@ -25,3 +25,51 @@ test "grid powers each shared service only when both feeder rooms have cleared" 
         }
     }
 }
+
+test "radio replies require the linked service and never change a repair or grant a crossing" {
+    let state = visit_room(6)
+    let _ = submit(mut state, "pouch seal iris")
+    let _ = equipment(mut state, 6)
+    let before = state
+    for input in ["mast.compare", "mast.compare x", "other", ""] {
+        assert act(station(), mut state, 10, input).kind == .Rejected
+        assert state == before
+    }
+    state.cleared = 1023
+    let good = ["mast.compare", "tide.name", "storm.both", "cargo.permit", "beacon.exact"]
+    let other = ["mast.route", "mast.user", "tide.root", "tide.age", "storm.once", "storm.sign",
+                 "cargo.read", "cargo.login", "beacon.stamp", "beacon.old"]
+    let online = state
+    for answer in other {
+        let feedback = act(station(), mut state, 10, answer)
+        assert feedback.kind == .Rejected && feedback.text.len() > 25
+        assert state == online
+    }
+    for i in 0..good.len() {
+        let feedback = act(station(), mut state, 10, good[i])
+        assert feedback.kind == .Line && feedback.text.len() > 25
+        assert (state.answered & (8 << i.to_u8())) != 0
+        assert state == State { answered: state.answered, ..online }
+    }
+    assert state.answered == 248 && !state.completed
+    let _ = equipment(mut state, 2)
+    let after = state
+    assert state.completed
+    assert act(station(), mut state, 10, "cargo.permit").kind == .Line
+    assert state == after
+    let _ = equipment(mut state, 18)
+    assert state.answered == 248 && !state.unlocked && !state.completed
+    let _ = equipment(mut state, 0)
+    assert state == initial(station())
+}
+
+test "only the powered channel can earn a radio reply including from a debrief" {
+    let state = State { cleared: 128, ..initial(station()) }
+    let _ = submit(mut state, "ip route replace default via 192.168.10.1")
+    assert act(station(), mut state, 10, "mast.compare").kind == .Rejected
+    assert equipment(mut state, 2).kind == .Won
+    assert act(station(), mut state, 10, "mast.compare").kind == .Line
+    assert act(station(), mut state, 10, "tide.name").kind == .Rejected
+    assert state.answered == 8 && state.completed && state.cleared == 129
+    assert equipment(mut state, 2).kind != .Won
+}

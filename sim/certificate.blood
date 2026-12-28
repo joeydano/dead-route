@@ -88,7 +88,7 @@ priv fn cert_status(tls: Tls) -> Reply {
 }
 
 priv fn cert_list() -> Reply {
-    let list = "June 2032   SAN     Days     Use     Issuer"
+    let list = "Leaf tag    SAN     Days     Use     Issuer"
     for id in 1..7 {
         let leaf = certificate(id.to_u8())
         let host = if leaf.dns == CLINIC_HOST { "clinic" } else { "ferry " }
@@ -98,7 +98,7 @@ priv fn cert_list() -> Reply {
         let start = if leaf.from_day < 10 { " ${leaf.from_day}" } else { "${leaf.from_day}" }
         list.push("\n$tag$host  $start–${leaf.last_day}    $use_for  ${issuer_tag(leaf.issuer)}")
     }
-    list.push("\nNames end in .harbor.test · today is June $STATION_DAY\nbay → Port Root (trusted)    lab → Lab Root (untrusted)")
+    list.push("\nNames end in .harbor.test · today is June $STATION_DAY, 2032\nbay → Port Root (trusted)    lab → Lab Root (untrusted)")
     Reply { text: list }
 }
 

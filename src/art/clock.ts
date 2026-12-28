@@ -97,7 +97,8 @@ export function clockGallery(): SetPiece {
   for (let i = 0; i < 4; i++) {
     const x = 105 + 30 * i
     p.panel(x, 47, 26, 42, '#20334b', '#588790')
-    p.label(x + 3, 78, [' NAME', ' DATE', ' USE', 'CHAIN'][i]!, '#b9dbe2')
+    const label = ['NAME', 'DATE', 'USE', 'CHAIN'][i]!
+    p.label(x + 13 - 2 * label.length, 78, label, '#b9dbe2')
   }
   nameplate(p, 123, 17, '09  CLOCK GALLERY', '#afebff')
   p.glow(169, 96, 66, 12, '#2bb9e84a')

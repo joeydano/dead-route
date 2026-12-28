@@ -1,6 +1,6 @@
 namespace game
 
-priv const HEADER: u64 = 33
+priv const HEADER: u64 = 34
 priv const MAX_COMMAND: u64 = 256
 
 priv fn flag(value: bool) -> u8 { if value { 1 } else { 0 } }
@@ -31,13 +31,14 @@ priv fn interact(net: Station, mut state: State, action: u32, input: [u8]) -> Re
     if state.room == 10 && (action == 8 || action == 9) {
         return read_badge(mut state.shift, action == 9)
     }
-    if action != 1 { return reject("Invalid action.") }
+    if action != 1 && action != 10 { return reject("Invalid action.") }
     if input.len() > MAX_COMMAND {
         return reject("Command exceeds 256 UTF-8 bytes. Shorten it and try again.")
     }
     let text = std.text.from_utf8_slice(input) catch {
         std.Malformed { .. } => { return reject("Enter valid UTF-8 text.") },
     }
+    if action == 10 { return answer_call(mut state, text) }
     command(net, mut state, text)
 }
 
@@ -50,12 +51,16 @@ priv fn act(net: Station, mut state: State, action: u32, input: [u8]) -> Reply
     }
     if action >= 11 && action <= 20 {
         let cleared = state.cleared
+        let answered = state.answered
         state = initial(net)
         state.room = (action - 10).to_u8()
         state.cleared = cleared
+        state.answered = answered
         state.unlocked = ready(net, state)
         return Reply {}
     }
+    // Radio calls can be answered from the map even after a crossing.
+    if action == 10 { return interact(net, mut state, action, input) }
     if state.completed { return Reply {} }
     if action == 2 {
         if state.unlocked && ready(net, state) {
@@ -82,6 +87,7 @@ pub fn step(action: u32, input: [u8], mut frame: [u8]) -> u32
         unlocked: frame[1] == 1,
         completed: frame[2] == 1,
         room: frame[4],
+        answered: frame[33],
         cleared: frame[16].to_u32() | (frame[17].to_u32() << 8) |
             (frame[18].to_u32() << 16) | (frame[19].to_u32() << 24),
         tide: Tide { host: frame[6] },
@@ -151,6 +157,7 @@ pub fn step(action: u32, input: [u8], mut frame: [u8]) -> u32
     frame[30] = match state.shift.proof { .None => 0, .Fob => 1, .Phrase => 2 }
     frame[31] = flag(state.shift.permit)
     frame[32] = cert_lamps(state.tls)
+    frame[33] = state.answered
     for i in 0..reply.text.len() { frame[HEADER + i] = std.text.byte(reply.text, i) }
     size.to_u32()
 }

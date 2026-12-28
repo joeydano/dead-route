@@ -125,10 +125,31 @@ test('smoke • both shores from the relay to Dispatch and the clinic tram', asy
   await page.keyboard.press('Enter')
   await expect(page.locator('#progress')).toHaveText('5 / 5 shared services online')
   await expect(page.locator('#station-count')).toHaveText('10 / 10 restored')
-  await expect(page.locator('#services .lit:disabled')).toHaveCount(5)
+  await expect(page.locator('#services .lit')).toHaveCount(5)
   await expect(page.locator('#pins .lit')).toHaveCount(10)
   await expect(page.locator('#hub')).toHaveClass(/lit/)
   await expect(page.locator('#delivery')).toBeVisible()
+  await expect(page.locator('#call-count')).toHaveText('0 / 5 calls answered')
+  const radio = page.locator('#transmission')
+  // Optional calls can be taken after the ending and never trigger travel.
+  for (const [i, correct] of [2, 3, 1, 2, 3].entries()) {
+    const channel = page.locator('#services button').nth(i)
+    await channel.click()
+    await expect(radio).toBeInViewport({ ratio: 1 })
+    for (const wrong of [1, 2, 3].filter(n => n !== correct)) {
+      await page.keyboard.press(String(wrong))
+      await expect(page.locator('#response')).toHaveClass('retry')
+      await expect(page.locator('#call-count')).toHaveText(i + ' / 5 calls answered')
+    }
+    await page.keyboard.press(String(correct))
+    await expect(page.locator('#response')).toHaveClass('confirmed')
+    await expect(page.locator('#call-count')).toHaveText((i + 1) + ' / 5 calls answered')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#chart')).toBeVisible()
+    await expect(channel).toBeFocused()
+    await expect(channel).toContainText('Review')
+  }
+  await expect(page.locator('#station-count')).toHaveText('10 / 10 restored')
   await page.keyboard.press('Escape')
   await page.keyboard.press('r')
   await page.clock.runFor(64)

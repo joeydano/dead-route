@@ -114,7 +114,9 @@ dialog a:hover { color: #cdeaff }
 .itinerary .lit kbd { color: var(--mint); background: #0e2e30; border-color: #316460 }
 #stops button[aria-current=true] { background: #251f1a; border-color: #b47b43 }
 #stops button[aria-current=true] :is(b, kbd) { color: #ffbc73 }
-#services button:disabled { cursor: default; opacity: 1; border-color: #356763; background: #112629 }
+#services button.lit { border-color: #356763; background: #112629 }
+#services button.lit kbd { border-color: var(--mint) }
+#services button.lit b { color: var(--amber) }
 #services kbd { font-size: 11px; white-space: nowrap }
 .itinerary :is(#stops, #services) button:enabled:hover { border-color: var(--amber) }
 #map-note { margin-top: 12px; color: #abbdd1; font-size: 13px }
@@ -141,7 +143,35 @@ dialog a:hover { color: #cdeaff }
 #tram { transform: translateX(166px); animation: crossing 3s steps(85) }
 @keyframes crossing { from { transform: translateX(81px) } to { transform: translateX(166px) } }
 #trace { fill: none; stroke-width: 1.7; filter: drop-shadow(0 1px 1px #000b) }
+#coast:has(#trace[d]) #terrain { opacity: .68 }
+#coast:has(#trace[d]) #pins button:not(.paired, :focus-visible, :hover) { opacity: .76 }
 #pins button.paired { color: #fff; border-color: #fff; box-shadow: 0 0 0 2px #071323, 0 0 18px #f8ffefa1 }
 @media (prefers-reduced-motion: reduce) {
   #tram { animation: none }
+}
+
+#connection { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap }
+#call-crew, #follow-link { min-height: 32px; padding: 0 10px; font-size: 14px; color: #ffd091 }
+#call-crew kbd { width: 20px; min-width: 20px; height: 20px }
+#call-count { color: var(--amber); font: 500 12px var(--mono); letter-spacing: .7px; text-transform: uppercase }
+#call-count::before { content: '/'; color: #688299; margin-right: 12px }
+#transmission { width: min(618px, 94vw) }
+#transmission article { background: linear-gradient(145deg, #123039, transparent 65%) }
+#transmission h2 span { color: var(--amber) }
+#replies { display: grid; gap: 8px; margin: 18px 0 }
+#replies button {
+  justify-content: flex-start; gap: 14px; padding: 10px 14px; text-align: left;
+  font: 500 16px/1.4 "Space Grotesk Variable", system-ui, sans-serif;
+}
+#replies button.retry { border-color: #ae6953 }
+#replies button.confirmed { border-color: var(--mint); background: #123832; color: #a7ffdd }
+#replies button[aria-disabled=true] { cursor: default }
+#response { padding: 12px 14px; color: var(--muted); font-size: 15px; border-left: 2px solid; background: #08131d }
+#response.retry { color: #ffbc9c }
+#response.confirmed { color: var(--mint) }
+@media (max-width: 655px) {
+  #chart .panel-head h2 { flex-wrap: wrap; gap: 3px 10px }
+  #call-count { font-size: 10px }
+  #call-count::before { display: none }
+  #replies button { padding: 8px; font-size: 14px }
 }

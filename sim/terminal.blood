@@ -7,6 +7,7 @@ priv struct State {
     completed: bool
     room: u8 = 1
     cleared: u32 = 0
+    answered: u8 = 0
     tide: Tide = Tide {}
     pumps: Pumps = Pumps {}
     roles: Roles = Roles {}

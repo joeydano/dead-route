@@ -13,6 +13,7 @@ type Actions = {
   command: (text: string) => Snapshot
   visit: (id: Station) => void
   equipment: (item: Equipment) => Snapshot
+  answer: (id: string) => Snapshot
 }
 
 export class Interface {
@@ -43,6 +44,7 @@ export class Interface {
       resume: () => (this.terminal.open ? this.input : this.room).focus({ preventScroll: true }),
       visit: id => this.actions.visit(id),
       hardware: item => this.operate(item),
+      answer: actions.answer,
     }, options.signal)
     window.addEventListener('keydown', e => this.keydown(e), options)
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()), options)
@@ -181,14 +183,19 @@ export class Interface {
     } else if (target === 'rack' && this.station === 8) {
       this.operate('radio')
     } else {
-      this.showNotice(...missions[this.station][target])
+      this.clue(...missions[this.station][target])
     }
   }
 
   private operate(item: Equipment) {
     const result = this.actions.equipment(item)
     const [label, , detail] = missions[this.station].rack
-    this.showNotice(label, result.text, item === 'test' || item === 'radio' ? detail : '')
+    this.clue(label, result.text, item === 'test' || item === 'radio' ? detail : '')
+  }
+
+  private clue(label: string, message: string, detail: string) {
+    this.showNotice(label, message, detail)
+    this.showingClue = true
   }
 
   private hint() {
@@ -205,7 +212,7 @@ export class Interface {
   }
 
   private showNotice(label: string, message: string, detail = '') {
-    this.showingClue = !!detail
+    this.showingClue = false
     this.notice.hidden = false
     get('notice-label').textContent = label
     get('message').textContent = message

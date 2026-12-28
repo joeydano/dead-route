@@ -1,0 +1,53 @@
+namespace game
+
+// Optional practice after each pair. Only these authored message IDs can
+// reach the radio. Feedback is about the report, never a terminal edit.
+priv struct Transmission {
+    lamp: u8
+    accepted: bool = false
+    message: str
+}
+
+priv fn station_reply(id: str) -> Option<Transmission> {
+    match id {
+        "mast.route" => .Some(Transmission { lamp: 8,
+            message: "The gateway forwards packets. It cannot vouch for the host key at the other end." }),
+        "mast.compare" => .Some(Transmission { lamp: 8, accepted: true,
+            message: "A responder is reachable. The keeper still needs the independent host record before trusting the mast." }),
+        "mast.user" => .Some(Transmission { lamp: 8,
+            message: "The host presented a key. No one has checked the keeper's user identity yet." }),
+        "tide.root" => .Some(Transmission { lamp: 16,
+            message: "The chain already reaches the trusted root. Compare the two service names." }),
+        "tide.age" => .Some(Transmission { lamp: 16,
+            message: "The client stopped before reading any tide samples. Check the identity of the service DNS selected." }),
+        "tide.name" => .Some(Transmission { lamp: 16, accepted: true,
+            message: "The archive has its own valid certificate. Restore the live destination and verify it for the requested tide name." }),
+        "storm.both" => .Some(Transmission { lamp: 32, accepted: true,
+            message: "Boot enablement schedules the monitor for the next start. The clinic holds the private key for this roster." }),
+        "storm.once" => .Some(Transmission { lamp: 32,
+            message: "The roster is addressed correctly. Today's running service still needs a boot setting for tomorrow." }),
+        "storm.sign" => .Some(Transmission { lamp: 32,
+            message: "A signature can establish who signed the roster. Anyone holding a plain signed copy can still read it." }),
+        "cargo.read" => .Some(Transmission { lamp: 64,
+            message: "The sorter's read permission belongs to the machine. Check the courier's own assignment." }),
+        "cargo.permit" => .Some(Transmission { lamp: 64, accepted: true,
+            message: "The badge and passphrase establish who signed in. The pickup permit authorizes this one crate." }),
+        "cargo.login" => .Some(Transmission { lamp: 64,
+            message: "Two factors identify the courier. The cargo office still needs evidence of what that courier may collect." }),
+        "beacon.stamp" => .Some(Transmission { lamp: 128,
+            message: "Another signature would still cover a V1 build. Check the version of the physical lens." }),
+        "beacon.old" => .Some(Transmission { lamp: 128,
+            message: "The test belongs to the build that ran on the bench. A different build needs its own result." }),
+        "beacon.exact" => .Some(Transmission { lamp: 128, accepted: true,
+            message: "The signature covers the exact artifact. The test must cover that same build on the installed lens." }),
+        _ => .None,
+    }
+}
+
+priv fn answer_call(mut state: State, id: str) -> Reply {
+    let .Some(reply) = station_reply(id) else { return reject("Unknown radio reply.") }
+    if (power(state.cleared) & reply.lamp) == 0 { return reject("Service offline.") }
+    if !reply.accepted { return reject(reply.message) }
+    state.answered = state.answered | reply.lamp
+    Reply { text: reply.message }
+}

@@ -27,6 +27,7 @@ export class RelayRoom extends Phaser.Scene {
       stop: () => this.boots.stop(),
       command: text => this.apply(this.sim.submit(text)),
       equipment: item => this.apply(this.sim.use(item)),
+      answer: id => this.apply(this.sim.answer(id)),
       visit: room => this.enter(this.sim.visit(room)),
     })
     this.enter(this.sim.snapshot)

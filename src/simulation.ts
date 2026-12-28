@@ -1,7 +1,7 @@
 import { Scratch, type bindBlood } from './wasm.ts'
 
 export const COMMAND_BYTES = 256
-const HEADER = 33
+const HEADER = 34
 const FRAME_SIZE = 1024
 // One extra byte permits Blood to reject oversized submissions without
 // executing a truncated prefix. Keep the response aligned to 16 bytes.
@@ -50,6 +50,7 @@ export type Snapshot = Readonly<{
   proof: typeof proofs[number]
   permit: boolean
   certLamps: number
+  answered: number
   unlocked: boolean
   completed: boolean
   kind: typeof results[number]
@@ -77,6 +78,7 @@ export class Simulation {
   submit(command: string) { return this.step(1, command) }
   cross() { return this.step(2) }
   use(item: Equipment) { return this.step(equipment[item]) }
+  answer(id: string) { return this.step(10, id) }
   visit(room: Station) { return this.step(10 + room) }
   dispose() { this.scratch.free() }
 
@@ -129,6 +131,7 @@ export class Simulation {
       proof,
       permit: frame[31] === 1,
       certLamps: frame[32]!,
+      answered: frame[33]!,
       text: this.decoder.decode(frame.subarray(HEADER)),
     }
     return this.current

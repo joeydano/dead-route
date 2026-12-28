@@ -1,6 +1,7 @@
 import { dialog, get } from './dom.ts'
 import { guides, referenceLinks } from './guides.ts'
 import { missions, numberOf } from './missions.ts'
+import { Radio } from './radio.ts'
 import type { Equipment, Snapshot, Station } from './simulation.ts'
 import { crossingReport, nextStop, StationMap } from './station-map.ts'
 
@@ -8,6 +9,7 @@ type Controls = {
   stop(): void
   visit(id: Station): void
   hardware(item: Equipment): void
+  answer(id: string): Snapshot
   resume(): void
 }
 
@@ -21,6 +23,7 @@ export class Panels {
   private readonly reader = dialog('reader')
   private readonly controls: Controls
   private readonly routes: StationMap
+  private readonly radio: Radio
   private state!: Snapshot
 
   constructor(controls: Controls, signal: AbortSignal) {
@@ -34,6 +37,8 @@ export class Panels {
       else this.map()
     })
     click('replay', () => this.select(this.state.room))
+    click('follow-link', () => this.select(crossingReport(this.state).partner))
+    click('call-crew', () => this.call())
     click('auxiliary', () => this.patch(false))
     click('sensor', () => this.patch(true))
     click('fob', () => this.prove(false))
@@ -48,12 +53,30 @@ export class Panels {
         if (panel !== this.ending) this.close(panel)
       }, { signal })
     }
-    this.routes = new StationMap(id => this.select(id), signal)
+    this.radio = new Radio(controls.answer, signal)
+    this.routes = new StationMap(id => this.select(id), channel => this.radio.tune(channel), signal)
   }
 
   update(state: Snapshot) {
     this.state = state
     if (state.kind === 'won') this.finish()
+    if (this.radio.open) {
+      if (this.chart.open) this.routes.updateCalls(state)
+      if (this.ending.open) this.callLabel()
+    }
+  }
+
+  private callLabel() {
+    const { channel, partner } = crossingReport(this.state)
+    get('follow-link').hidden = !!channel
+    get('follow-link').textContent = 'Go to ' + numberOf(partner) + ' →'
+    get('call-crew').hidden = !channel
+    get('call-label').textContent = channel && (this.state.answered & channel) ? '✓ Review call' : 'Answer call'
+  }
+
+  private call() {
+    const { channel } = crossingReport(this.state)
+    if (channel) this.radio.tune(channel)
   }
 
   private close(panel: HTMLDialogElement) {
@@ -129,7 +152,8 @@ export class Panels {
     const mission = missions[id]
     const { status, report, progress } = crossingReport(this.state)
     get('cleared-room').textContent = numberOf(id) + '  //  ' + mission.title + '  ·  ' + progress
-    get('connection').textContent = status
+    get('connection-status').textContent = status
+    this.callLabel()
     get('end-title').textContent = mission.result
     const route = get('route')
     route.setAttribute('aria-label', id === 1 ? 'Request and reply' : 'Repair summary')
@@ -162,7 +186,9 @@ export class Panels {
   // Let Escape use the browser's cancel event for the topmost modal only.
   handle(e: KeyboardEvent, key: string) {
     const choose = !e.repeat
-    if (this.book.open) {
+    if (this.radio.open) {
+      if (choose) this.radio.handle(key)
+    } else if (this.book.open) {
       if (choose && key === 'g') this.close(this.book)
     } else if (this.chart.open) {
       if (key === 'arrowleft' || key === 'arrowright') e.preventDefault()
@@ -173,6 +199,7 @@ export class Panels {
     } else if (this.board.open) {
       if (choose && (key === '1' || key === '2')) this.patch(key === '2')
     } else if (this.ending.open) {
+      if (choose && key === 'c') this.call()
       if (choose && key === 'r') this.select(this.state.room)
       if (choose && key === 'm') this.map()
       if (choose && key === 'g') this.guide()

@@ -9,6 +9,30 @@ export const positions: Record<Station, Point> = {
 const w = 270, h = 184
 const point = (id: Station): Point => [Math.round(positions[id][0] * w / 100), Math.round(positions[id][1] * h / 100)]
 const electric = '#6affe2'
+const center: Point = [135, 94]
+// Cable bends lead from each pin to Dispatch, clear of the ferry and
+// the other pins. The two district feeders also appear on the base chart.
+const bends: Record<Station, readonly Point[]> = {
+  1: [[62, 142], [110, 94]],
+  2: [[92, 94]],
+  3: [[64, 88], [70, 94]],
+  4: [[91, 53], [110, 72], [110, 94]],
+  5: [[87, 49], [110, 72], [110, 94]],
+  6: [[235, 132], [197, 94]],
+  7: [[200, 105], [189, 94]],
+  8: [[206, 85], [197, 94]],
+  9: [[204, 61], [171, 94]],
+  10: [[166, 61], [153, 74], [153, 94]],
+}
+
+function cable(id: Station) {
+  return [point(id), ...bends[id], center]
+}
+
+export function tracePath(from: Station, to: Station) {
+  const path = [...cable(from), ...cable(to).reverse().slice(1)]
+  return 'M' + path.map(([x, y]) => x + ' ' + y).join(' L')
+}
 
 // A relief chart of the station on both shores of the inlet. Each successive
 // contour is inset to leave the shallows, sea wall and land visible.
@@ -62,7 +86,6 @@ function shores(p: Pixels) {
 
 function waypoints(p: Pixels, state: Snapshot, view: string) {
   const has = (id: Station) => Boolean(state.cleared & (1 << (id - 1)))
-  const center: Point = [135, 94]
   for (const id of stations) {
     const [x, y] = point(id)
     p.oval(x, y, 16, 11, '#204558')
@@ -79,9 +102,7 @@ function waypoints(p: Pixels, state: Snapshot, view: string) {
     const on = state.grid & (left ? 1 : 2)
     const bright = view === (left ? 'harbor' : 'signal')
     const tint = bright ? left ? '#a0eaff' : '#ddbdff' : '#7593a7'
-    const path: Point[] = left
-      ? [point(5), [87, 49], [110, 72], [110, 94], center]
-      : [point(10), [166, 61], [153, 74], [153, 94], center]
+    const path = cable(left ? 5 : 10)
     p.line(path, INK, 4)
     p.line(path, on ? electric : '#5e889a', 2)
     const road = group.map(point)
@@ -142,13 +163,14 @@ function terminal(p: Pixels, grid: number) {
     if (on) p.glow(x + 1, 79, 9, 10, '#67ffce9e')
   }
   p.glow(135, 83, 42, 46, online ? '#26ffb576' : '#79cbff31')
-  const x = grid & 1 ? 89 : 96, y = grid & 1 ? 98 : 141
+  const docked = Boolean(grid & 1)
+  const x = docked ? 87 : 96, y = docked ? 82 : 141
   p.oval(x, y, 7, 13, '#89dde02f')
   p.oval(x, y, 4, 9, '#c0dbe1')
   p.rect(x - 3, y - 4, 7, 11, '#607d88')
   p.rect(x - 2, y - 1, 5, 4, '#fff6c6')
   p.rect(x - 2, y + 4, 5, 2, '#d88e50')
-  p.label(x - 16, y + 12, 'MERIDIAN', '#b7e1e4')
+  p.label(docked ? x - 21 : x - 16, docked ? y - 19 : y + 12, 'MERIDIAN', '#b7e1e4')
 }
 
 export function coast(state: Snapshot, view: string) {

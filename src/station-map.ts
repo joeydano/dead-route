@@ -1,6 +1,7 @@
-import { coast, positions } from './art/chart.ts'
+import { coast, positions, tracePath } from './art/chart.ts'
 import { get } from './dom.ts'
 import { missions, numberOf } from './missions.ts'
+import type { Channel } from './radio.ts'
 import { harborRooms, signalRooms, stations, type Snapshot, type Station } from './simulation.ts'
 
 const districts = {
@@ -59,11 +60,12 @@ export function crossingReport(state: Snapshot) {
   const partner = service.pair[0] === id ? service.pair[1] : service.pair[0]
   const status = lit(state, service.lamp)
     ? service.name + ' online · ' + service.topic
-    : service.name + ' also needs ' + numberOf(partner) + ' · ' + missions[partner].title
+    : service.name + ' · Restore ' + numberOf(partner) + ' · ' + missions[partner].title
   const report = lit(state, hub)
     ? 'Dispatch online. Meridian is alongside. The tram has crossed the inlet and the clinic has crate 17. Good work, night shift.'
     : lit(state, district.lamp) ? district.online : missions[id].radio
-  return { status, report, progress: district.name + ' · ' + count(state, district.rooms) + ' / 5 clear' }
+  const channel = lit(state, service.lamp) ? service.lamp : undefined
+  return { status, report, channel, partner, progress: district.name + ' · ' + count(state, district.rooms) + ' / 5 clear' }
 }
 
 function button(id: string, onClick: () => void, signal: AbortSignal) {
@@ -80,7 +82,7 @@ export class StationMap {
   private readonly pins: HTMLButtonElement[]
   private readonly feeds: HTMLButtonElement[]
 
-  constructor(select: (id: Station) => void, signal: AbortSignal) {
+  constructor(select: (id: Station) => void, tune: (channel: Channel) => void, signal: AbortSignal) {
     for (const view of views) {
       get(view + '-view').addEventListener('click', () => this.show(view), { signal })
     }
@@ -111,6 +113,7 @@ export class StationMap {
     get('stops').replaceChildren(...this.choices)
     this.feeds = services.map(({ lamp, pair, name, topic, note }, i) => {
       const row = button('service-' + lamp, () => {
+        if (lit(this.state, lamp)) return tune(lamp)
         const id = pair.find(n => !restored(this.state, n))
         if (id) select(id)
       }, signal)
@@ -149,15 +152,23 @@ export class StationMap {
       }
       choice.lastElementChild!.textContent = here ? done ? '✓ Replay' : 'Restart' : done ? '✓ Clear' : ''
     })
+    this.updateCalls(state)
+    this.show(lit(state, hub) && state.completed ? 'dispatch' : districtOf(state.room))
+  }
+
+  updateCalls(state: Snapshot) {
+    this.state = state
     this.feeds.forEach((row, i) => {
       const service = services[i]!
       const pending = service.pair.find(n => !restored(state, n))
       const powered = lit(state, service.lamp)
       row.classList.toggle('lit', powered)
-      row.disabled = powered
-      row.lastElementChild!.textContent = powered ? '✓ Online' : pending ? 'Go ' + numberOf(pending) + ' →' : ''
+      const done = Boolean(state.answered & service.lamp)
+      row.lastElementChild!.textContent = powered ? done ? '✓ Review' : 'Call →' : pending ? 'Go ' + numberOf(pending) + ' →' : ''
+      row.setAttribute('aria-label', service.name + ' · ' + service.pair.map(numberOf).join(' + ') +
+        (powered ? done ? ' · online · review call' : ' · online · answer call' : ' · ' + row.lastElementChild!.textContent))
     })
-    this.show(lit(state, hub) && state.completed ? 'dispatch' : districtOf(state.room))
+    get('call-count').textContent = services.filter(s => state.answered & s.lamp).length + ' / 5 calls answered'
   }
 
   private show(view: View) {
@@ -166,6 +177,7 @@ export class StationMap {
     const combined = view === 'dispatch'
     for (const id of views) get(id + '-view').setAttribute('aria-pressed', String(view === id))
     get('services').hidden = !combined
+    get('call-count').hidden = !combined
     get('stops').hidden = combined
     this.choices.forEach((choice, i) => {
       choice.hidden = districtOf(stations[i]!) !== view
@@ -193,16 +205,12 @@ export class StationMap {
     if (!service) {
       get('dispatch').textContent = lit(this.state, hub)
         ? 'Dispatch online. Nia’s tram carried the clinic supplies across the inlet.'
-        : 'Each service needs a room on both shores. Restore all five to send the clinic tram across the inlet.'
+        : 'Restore a pair to take an optional call. Bring all five services online to send the clinic tram across the inlet.'
       return
     }
     get('dispatch').textContent = service.note
-    const [from, to] = service.pair.map(id => {
-      get('pin-' + id).classList.add('paired')
-      const [x, y] = positions[id]
-      return [Math.round(x * 2.7), Math.round(y * 1.84)].join(' ')
-    })
-    path.setAttribute('d', `M${from} Q110 94 135 94 T${to}`)
+    for (const id of service.pair) get('pin-' + id).classList.add('paired')
+    path.setAttribute('d', tracePath(service.pair[0], service.pair[1]))
     path.setAttribute('stroke', lit(this.state, service.lamp) ? '#74f5ce' : '#ffc679')
   }
 
