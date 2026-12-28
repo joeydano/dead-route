@@ -25,7 +25,7 @@
     font: 600 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: 1px;
   }
   main { max-width: 1320px; margin: auto; padding: 26px clamp(18px, 3.8vw, 58px) 32px }
-  header, .bar, .heading, .modes, .legend, .brand, .key, footer { display: flex; align-items: center }
+  header, .heading, .modes, .legend, .brand, .key, footer { display: flex; align-items: center }
   header, .heading, footer { justify-content: space-between; gap: 14px }
   header { padding-bottom: 19px; border-bottom: 1px solid var(--line) }
   .brand { font-size: 19px; letter-spacing: 0; gap: 3px; font-weight: 900 }
@@ -93,6 +93,8 @@
   li small { color: #b3cede; display: block; font-size: 13px; margin-top: 3px; line-height: 1.4 }
   .proposal { color: #abdff7; text-align: left; letter-spacing: .4px; padding: 5px 0 }
   .proposal:hover { color: var(--amber) }
+  #return-map { display: none }
+  .pair-list .number { color: var(--live); letter-spacing: .2px }
   footer { font-size: 13px; color: var(--soft); margin-top: 16px; flex-wrap: wrap }
   footer a + a { margin-left: 15px }
   @media (max-width: 1020px) {
@@ -108,6 +110,8 @@
     .board { display: block }
     .map { min-height: 410px }
     aside { border-top: 1px solid var(--line); border-left: 0 }
+    #return-map { display: block; color: var(--amber); padding: 10px 0; margin-top: 6px }
+    .proposal { min-height: 42px }
     .heading { flex-wrap: wrap }
     header .micro { font-size: 10px; text-align: right }
     header strong { display: block; margin: 0 }
@@ -208,6 +212,7 @@
       <p id="scope"></p>
       <ol id="cards"></ol>
       <button class="proposal" id="inspect"></button>
+      <button class="proposal" id="return-map">↑ Back to map</button>
     </aside>
   </div>
   <footer>
@@ -331,6 +336,16 @@ const drills = [
   },
 ]
 
+// Each existing service has a related proposal. The incident's own
+// list of rooms names the exact lessons that would meet in that repair.
+const services = [
+  { pair: '01 + 08', name: 'Mast control', topic: 'Routing and SSH', drill: 1 },
+  { pair: '02 + 09', name: 'Tide reports', topic: 'DNS and TLS', drill: 0 },
+  { pair: '03 + 06', name: 'Storm alerts', topic: 'Monitoring and encryption', drill: 2 },
+  { pair: '04 + 10', name: 'Cargo office', topic: 'Roles and sign-in', drill: 3 },
+  { pair: '05 + 07', name: 'Beacon supply', topic: 'Releases and signatures', drill: 4 },
+]
+
 const plans = {
   ring: {
     name: 'A · Dispatch Ring · recommended',
@@ -361,13 +376,28 @@ const tag = (kind, value, css) => {
 }
 const current = id => ['harbor', 'signal', 'dispatch'].includes(id)
 const district = room => ids.find(id => room >= sites[id].start && room < sites[id].start + 5)
-let design = 'ring', selected = 'dispatch', incident
+let design = 'ring', selected = 'dispatch', incident, showPairs = false
+function showDetails() {
+  render()
+  el('place').focus({ preventScroll: true })
+  if (matchMedia('(max-width: 820px)').matches) document.querySelector('aside').scrollIntoView()
+}
+el('return-map').onclick = () => {
+  el('site-' + selected).focus({ preventScroll: true })
+  document.querySelector('.map').scrollIntoView({ block: 'center' })
+}
 for (const id of ids) {
   const node = sites[id]
   const button = tag('button', '', current(id) ? 'site built' : 'site')
   button.id = 'site-' + id
   button.setAttribute('aria-label', node.name + (current(id) ? ' · playable' : ' · proposed'))
-  button.onclick = () => { selected = id; incident = undefined; render() }
+  button.onclick = () => {
+    selected = id
+    incident = undefined
+    showPairs = false
+    if (matchMedia('(max-width: 820px)').matches) showDetails()
+    else render()
+  }
   const icon = tag('span', '', 'icon')
   const drawing = document.createElementNS(svg, 'svg')
   drawing.setAttribute('viewBox', '0 0 32 32')
@@ -409,8 +439,7 @@ function drawNetwork() {
 function showIncident(index) {
   selected = 'dispatch'
   incident = index
-  render()
-  el('place').focus({ preventScroll: true })
+  showDetails()
 }
 
 function row(code, title, note, act) {
@@ -436,6 +465,7 @@ function render() {
   const status = el('state')
   const button = el('inspect')
   el('cards').replaceChildren()
+  el('cards').classList.toggle('pair-list', selected === 'dispatch' && showPairs && incident === undefined)
   el('place').tabIndex = -1
   el('place').textContent = site.name
   el('scope').textContent = site.summary
@@ -448,13 +478,20 @@ function render() {
     row('01', 'Bring together', drill.rooms.map(id => number(id) + ' ' + sites[district(id)].rooms[id - sites[district(id)].start][0]).join(' · '))
     row('02', 'Evidence', drill.clue)
     row('03', 'Success condition', drill.finish)
-    button.textContent = '← All joint incidents'
-    button.onclick = () => { incident = undefined; render(); el('place').focus({ preventScroll: true }) }
+    button.textContent = showPairs ? '← In-game services' : '← All joint incidents'
+    button.onclick = () => { incident = undefined; showDetails() }
   } else if (selected === 'dispatch') {
-    status.textContent = 'Live hub · proposed incidents'
-    drills.forEach((drill, index) => row(number(index + 1), drill.name, drill.topic, () => showIncident(index)))
-    button.textContent = 'Explore Signal House →'
-    button.onclick = () => { selected = 'signal'; render() }
+    if (showPairs) {
+      status.textContent = 'In game · five shared services'
+      el('scope').textContent = 'Cross both rooms to restore a service and hear its radio call in the game. Select a pair here to see a related future incident.'
+      services.forEach(service => row(service.pair, service.name, service.topic, () => showIncident(service.drill)))
+      button.textContent = 'See proposed incidents →'
+    } else {
+      status.textContent = 'Live hub · proposed incidents'
+      drills.forEach((drill, index) => row(number(index + 1), drill.name, drill.topic, () => showIncident(index)))
+      button.textContent = 'See in-game services →'
+    }
+    button.onclick = () => { showPairs = !showPairs; showDetails() }
   } else {
     status.textContent = (current(selected) ? 'Playable' : 'Proposed') + ' · Rooms ' + number(site.start) + '–' + number(site.start + 4)
     site.rooms.forEach(([title, note], index) => row(number(site.start + index), title, note))

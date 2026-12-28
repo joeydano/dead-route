@@ -1,6 +1,6 @@
 # Station atlas · restoring the inlet
 
-**Play today** in the [ten rooms](../README.md) on either side of Dispatch. **Explore the proposal** by opening [station-atlas.html](station-atlas.html) from a checkout in any modern browser. The atlas works offline. Select a district to see its rooms. Choose Dispatch and an incident to trace which districts it would connect. Changing the layout keeps the same selection.
+**Play today** in the [ten rooms](../README.md) on either side of Dispatch. **Explore the proposal** by opening [station-atlas.html](station-atlas.html) from a checkout in any modern browser. The atlas works offline. Select a district to see its rooms. At Dispatch, choose a proposed incident to trace the districts it would connect. Or choose **See in-game services** and follow a current pair to a related proposal. Changing the layout keeps the same selection.
 
 Meridian brings relief supplies to the west shore. The clinic and its courier are stranded on the east shore. Every repair has a local result the player can see, a crossing that stays lit on the map, and a contribution to a service somewhere else. The first full-station payoff is Nia’s tram carrying crate 17 across the inlet.
 
@@ -12,7 +12,7 @@ Meridian brings relief supplies to the west shore. The clinic and its courier ar
 | Signal House | 06–10 | Five crossings establish a secure line and clear Nia for pickup. |
 | Dispatch | Both shores | Five pairs complete the switchboard. The clinic tram runs. |
 
-Each pair has one room on each shore. The two rooms can be solved in either order. Their crossings restore a shared service lamp in [Blood](../sim/grid.blood). The first repair points to its partner in the debrief. Press **M**, then choose **Dispatch** to inspect the routes. Selecting a pending row takes the player to a missing room.
+Each pair has one room on each shore. The two rooms can be solved in either order. Their crossings restore a shared service lamp in [Blood](../sim/grid.blood). The first debrief offers a trip to the partner room. Press **M**, then choose **Dispatch** to inspect the routes. Selecting a pending row takes the player to a missing room. An online row opens an [optional radio call](MISSIONS.md#optional-calls-at-dispatch) about the two lessons. These short decisions have feedback and an independent record of answered calls.
 
 | Dispatch service | Rooms | What they contribute |
 | --- | --- | --- |
