@@ -19,7 +19,7 @@ Clang and wasm-ld 23.1.8 produced a module with zero imports. The root calls the
 
 Call constructors once. Allocate host scratch through `blood_alloc(bytes, 16)`, read the wasm32 pointer as unsigned and pair it with `blood_free(pointer, bytes)`. Each slice parameter consumes a pointer and byte count. Provide disjoint regions for shared and mutable slices. The probe owns one 544-byte block split in half until its final call. Blood only borrows the slices. Recreate JS views after every potential memory growth and decode only a checked returned length. The probe stays out of the release.
 
-## Harbor interface
+## Station interface
 
 `workspace.blood` pins the toolchain for three members. A native test host depending on the simulation must be a member of their common workspace. The compiler rejected a direct sibling path without it. The host alone has a Stdio capability. The game needs none. The release build from `sim/` is
 
@@ -27,7 +27,20 @@ Call constructors once. Allocate host scratch through `blood_alloc(bytes, 16)`, 
 blood build game.root -o ../public/game.wasm --emit cdylib --target wasm32-unknown-unknown
 ```
 
-The single game export is `relay_step(action, inputPointer, inputBytes, framePointer, capacity) -> usedBytes`. Reset the session (0), submit (1), cross (2), connect A or B (3 or 4), test the staged build (5) and visit station 1 through 5 (11 through 15) all return the same frame format. A zero return signals insufficient capacity. The game commits the state only when the entire response fits.
+The single game export is `relay_step(action, inputPointer, inputBytes, framePointer, capacity) -> usedBytes`. [Blood](../sim/bridge.blood) and the [browser adapter](../src/simulation.ts) share a 34-byte header. A zero return signals insufficient capacity. The game commits state only when the entire response fits.
+
+| Action | Meaning |
+| --- | --- |
+| 0 | Start a new shift in the relay. Clear the crossing and radio records. |
+| 1 | Submit up to 256 bytes of terminal input. |
+| 2 | Attempt to cross the current exit. Emit a completion only once per visit. |
+| 3, 4 | Connect auxiliary input A or pump sensor B. |
+| 5, 6, 7 | Test the staged beacon release, load the mail tube or collect the trusted radio slip. |
+| 8, 9 | Present Nia’s badge with a fob or passphrase proof. |
+| 10 | Send an authored radio choice ID, including from a debrief. Same UTF-8 bounds as the console. Only an accepted reply on a powered service can update the answer record. |
+| 11 through 20 | Visit or replay room `action − 10`. Keep completed crossings and accepted answers. |
+
+Equipment actions require their corresponding room. After crossing, the terminal and equipment no longer change that visit. Device actions are distinct from typed commands.
 
 | Offset in frame | Blood-owned value |
 | --- | --- |
@@ -35,8 +48,8 @@ The single game export is `relay_step(action, inputPointer, inputBytes, framePoi
 | 1 | Door authorization, 0 or 1 |
 | 2 | Mission complete, 0 or 1 |
 | 3 | Normal line (0), rejected input (1), clear display (2), unreachable (3), first completion (4) |
-| 4 | Station number, 1 through 5 |
-| 5 | Completed stops, bit 0 for station 1 through bit 4 for station 5 |
+| 4 | Station number, 1 through 10 |
+| 5 | Derived switchboard. Harbor 1, Signal House 2, Dispatch 4. The five paired services use 8, 16, 32, 64 and 128 in [map order](STATION_PLAN.md). |
 | 6 | Tide A record’s last octet |
 | 7 | Pump sensor connected on input B |
 | 8 | Unit stopped (0), failed (1) or running (2) |
@@ -44,9 +57,18 @@ The single game export is `relay_step(action, inputPointer, inputBytes, framePoi
 | 10 through 12 | Editor, reader and stock membership flags |
 | 13 and 14 | Live and staged build numbers, zero for an empty bench |
 | 15 | Bench pending (0), failed (1) or passed (2) |
-| 16 through usedBytes − 1 | UTF-8 output, no terminator |
+| 16 through 19 | Completed crossings as a little-endian `u32`. Bit 0 is room 1. |
+| 20 and 21 | Seal for nobody (0), Clinic (1) or Stores (2), then tube loaded |
+| 22 and 23 | Reel A through D (1–4), then signature verified for that copy. Release policy is checked separately. |
+| 24 and 25 | Trusted host slip collected, then host confirmed |
+| 26 and 27 | Agent identity none (0), west (1) or dawn (2), then SSH session open |
+| 28 and 29 | Index 1–6 for c12, c14, c15, c16, c17 or c18, then intermediate missing (0), Bay (1) or Lab (2) |
+| 30 and 31 | No proof (0), badge plus fob (1) or badge plus phrase (2), then pickup permit |
+| 32 | Derived certificate checks. DNS name 1, date 2, use 4, path 8. |
+| 33 | Radio answers with the same five service bits as offset 5 |
+| 34 through usedBytes − 1 | UTF-8 output, no terminator |
 
-The adapter allocates 1,296 bytes once per instance. The first 257 bytes are input, followed by alignment padding. The 1,024-byte frame starts at offset 272. Length 257 always means reject, even when the next character spans the limit. Blood checks length before decoding. Only the header persists logically. After each synchronous call the adapter copies observable values into JS and reacquires memory views as needed. Selecting a room, including replay, resets all fixtures on the same allocation and preserves the completed stops. A full session reset clears that record. Scene teardown releases the allocation.
+The adapter allocates 1,296 bytes once per instance. The first 257 bytes are input, followed by alignment padding. The 1,024-byte frame starts at offset 272. For text actions, length 257 always means reject, even when the next character spans the limit. Blood checks length before decoding. Only the header persists logically. After each synchronous call the adapter copies observable values into JS and reacquires memory views as needed. Changing rooms resets all fixtures on the same allocation. Scene teardown releases the allocation.
 
 ## Test host note
 
@@ -61,4 +83,6 @@ On this Linux host Node 24.21.0’s `execFileSync` with `input: Buffer.alloc(3)`
 - Seeded tests taking `(seed: u64)` can construct `std.tape.fresh(seed)` on the native engine. The separate `mut t: std.Tape` test parameter is VM-only. Select the generated cases with `-k generated` for seed sweeps. An unfiltered `--seeds` run skips unseeded tests, so run the regular suite too.
 
 - The 0.0.25 compiler accepts default values built from other structs, unit enums in `match` arms, a `Vec<str>` borrowed as `[str]` through `.view_of()`, and an exclusive borrow of a field such as `mut state.roles`. These forms pass the native, VM and wasm32 campaign traces.
-- The guarded native suite includes seeded action interleavings. The browser adapter and native runner serialize every field, including inactive fixtures, so parity tests catch stale bytes on a new visit. The 16-byte header and game adapter must be rebuilt together.
+- For the short-buffer test, 0.0.25 accepted `let small: [u8; 34] = [0; 34]`. A named length such as `[u8; HEADER]` failed in this position. Use literal lengths and give numeric lists an element type when indexing, as in [the switchboard tests](../sim/grid_tests.blood). No compiler defect established.
+- Widen the room mask bytes with `.to_u32()` before shifting them. On output shift right, mask with 255 and then use `.to_u8()`. JS reads the mask with `DataView.getUint32(16, true)`. The host never infers the switchboard or certificate checks from the mask.
+- The guarded native suite includes seeded action interleavings. [Parity](../tests/parity.mjs) compares the native frame with every field decoded and re-encoded through the browser adapter, including inactive fixtures. [Content checks](../tests/content.mjs) apply the actual guide examples and final hints against the WASM module. Rebuild the header, adapter and tests together when changing a field.
