@@ -27,7 +27,7 @@
     "build:wasm": "node scripts/blood.mjs wasm",
     "test:native": "node scripts/blood.mjs test --engine native",
     "test:parity": "npm run build:wasm && node scripts/blood.mjs build runner.main -o ../.tools/runner && node tests/parity.mjs",
-    "test": "npm run test:native && npm run test:parity && node tests/content.mjs && npm run typecheck",
+    "test": "npm run test:native && npm run test:parity && node tests/content.mjs && node tests/layout.mjs && npm run typecheck",
     "dev": "npm run build:wasm && vite",
     "build": "npm run build:wasm && npm run typecheck && vite build",
     "preview": "vite preview",
