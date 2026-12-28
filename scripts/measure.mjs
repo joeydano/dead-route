@@ -6,9 +6,11 @@ import os from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { harborRun } from './harbor-run.mjs'
 
 const viewport = { width: 1280, height: 720 }
 const headed = process.argv.includes('--headed')
+const tour = process.argv.includes('--harbor')
 const percentile = (values, p) => values.toSorted((a, b) => a - b)[Math.ceil(values.length * p) - 1]
 const round = n => Math.round(n * 100) / 100
 
@@ -87,26 +89,42 @@ async function play(page, signal) {
 
 async function sample(page) {
   const stop = new AbortController()
-  const frames = page.evaluate(() => new Promise(resolve => {
-    const intervals = []
+  const frames = page.evaluate(tour => new Promise(resolve => {
+    const station = document.querySelector('#stop-number')
+    const ending = document.querySelector('#ending')
+    const rooms = {}
     let first, previous
     let visible = true
     const observe = now => {
       visible &&= document.visibilityState === 'visible' && document.hasFocus()
       first ??= now
-      if (previous !== undefined) intervals.push(now - previous)
+      // Keep entry frames and any stalls. Attribute an interval to the
+      // station visible at the end of it, including first-visit drawing.
+      const id = station.textContent
+      if (previous !== undefined) (rooms[id] ??= []).push(now - previous)
       previous = now
-      if (now - first < 30_000) requestAnimationFrame(observe)
-      else resolve({ intervals, visible, durationMs: now - first })
+      const done = tour ? id === '05' && ending.open : now - first >= 30_000
+      if (!done) requestAnimationFrame(observe)
+      else resolve({ rooms, visible, durationMs: now - first })
     }
     requestAnimationFrame(observe)
-  })).finally(() => stop.abort())
-  const [{ intervals, visible, durationMs }, actions] = await Promise.all([frames, play(page, stop.signal)])
+  }), tour).finally(() => stop.abort())
+  const [{ rooms, visible, durationMs }, actions] = await Promise.all([
+    frames, tour ? harborRun(page) : play(page, stop.signal),
+  ])
   assert(visible, 'Window lost focus or visibility. Repeat the run in the foreground.')
   assert(actions.repairs > 0 && actions.wins > 0)
+  if (tour) {
+    assert.equal(Object.keys(rooms).length, 5)
+    console.table(Object.entries(rooms).map(([station, times]) => ({ station, ...summary(times) })))
+  }
+  return { durationMs: round(durationMs), ...actions, ...summary(Object.values(rooms).flat()) }
+}
+
+function summary(intervals) {
   const over = intervals.filter(t => t > 33)
   return {
-    durationMs: round(durationMs), intervals: intervals.length, ...actions,
+    intervals: intervals.length,
     p50: round(percentile(intervals, 0.50)), p95: round(percentile(intervals, 0.95)),
     max: round(Math.max(...intervals)), over33: over.length, over33Percent: round(100 * over.length / intervals.length),
   }

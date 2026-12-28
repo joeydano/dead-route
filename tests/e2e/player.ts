@@ -41,8 +41,7 @@ export async function capture(page: Page) {
 }
 
 // Locate the orange hard hat from the rendered pixels, independent of internal coordinates.
-export async function position(page: Page) {
-  const { data, width, height } = await capture(page)
+function hat({ data, width, height }: PNG) {
   let left = width, right = 0, top = height
   for (let i = 0; i < data.length; i += 4) {
     if (data[i] !== 255 || data[i + 1] !== 138 || data[i + 2] !== 40) continue
@@ -53,6 +52,19 @@ export async function position(page: Page) {
   }
   expect(left, 'Technician should be visible').toBeLessThan(right)
   return { x: Math.round((right + left) * 248 / width), y: Math.round(top * 264 / height) + 28 }
+}
+
+// With the game clock frozen, wait for two identical helmet positions.
+// Firefox can briefly present the last moving frame after keyup.
+export async function position(page: Page) {
+  let previous = hat(await capture(page))
+  await expect.poll(async () => {
+    const point = hat(await capture(page))
+    const stable = previous.x === point.x && previous.y === point.y
+    previous = point
+    return stable
+  }, { intervals: [10, 30, 60] }).toBe(true)
+  return previous
 }
 
 export async function submit(page: Page, text: string) {
