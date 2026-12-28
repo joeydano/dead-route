@@ -25,10 +25,16 @@ flowchart LR
 ```
 
 1. [Startup](../src/main.ts) loads `game.wasm` under the configured base path. [The loader](../src/wasm.ts) rejects unexpected imports, runs the module's constructors once and provides memory through Blood's allocator. A missing or invalid module leaves a visible error.
-2. [The interface](../src/interface.ts) keeps movement separate from terminal input. Enter delivers one submission. Escape restores room focus. Changing focus clears held keys. Hints, visible scrollback and history belong to the current attempt.
+2. [The interface](../src/interface.ts) keeps movement separate from terminal input. Enter delivers one submission. Opening a dialog, leaving the tab or losing window focus clears held movement keys. Hints, visible scrollback and history belong to the current attempt.
 3. [The adapter](../src/simulation.ts) passes a bounded UTF-8 command or a discrete game action to [Blood](../sim/bridge.blood). Blood checks size before decoding. It commits the equipment state, door, completion flag and cleared stops only when the full response fits. [The ABI notes](BLOOD_NOTES.md) specify offsets and lifetimes.
 4. [The console](../sim/terminal.blood) handles shared input rules. Only the active station receives the tokenized command. Physical controls take a separate action path. Reads leave the configuration intact. After an interaction, Blood checks the active fixture’s success condition. The model uses no time, randomness, files, network or host commands.
 5. [The room](../src/room.ts) applies the same reply to its blocking collider, shutter artwork and status labels. Unlocking alone never finishes the room. Crossing the separate threshold sends an action. Blood permits a single completion and ignores later terminal and equipment commands until replay or station selection. The Dispatch radio can still answer a call in a debrief.
+
+## Keyboard focus
+
+The console and [secondary panels](../src/panels.ts) are native HTML dialogs. Set focus on the intended return target before calling `showModal()`. Escape closes the top dialog through the browser's normal close request. The Close button calls `close()`. Both paths return from the guide to the command line with the draft intact, then from the console to the room. An idle room leaves Escape alone. In fullscreen the browser may take the first Escape.
+
+After a crossing Blood marks the visit complete and movement stops. The debrief uses `closedby="none"` so a player can choose a destination or replay even after repeated Escape presses. Older browsers that ignore this attribute reopen a dismissed debrief while the visit is still complete.
 
 ## Station boundaries
 

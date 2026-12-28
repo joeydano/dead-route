@@ -33,6 +33,9 @@ async function finish(page: Page) {
   await expect(page.locator('#ending')).toContainText('192.168.10.0/24')
   await expect(page.locator('#router')).toContainText('192.168.10.1 192.168.20.1')
   await expect(page.locator('#next')).toBeFocused()
+  // The simulation has finished. Never strand the player outside the debrief.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Escape')
+  await expect(page.locator('#next')).toBeFocused()
   await page.locator('#replay').press('Enter')
   await page.clock.runFor(64)
   await expect(page.locator('#ending')).toBeHidden()
@@ -144,6 +147,77 @@ test('R5–R7 • smoke • repair without ping, relock, reopen and replay', asy
   await expect(page.locator('footer .signal')).toHaveText('OFFLINE')
   await expect(page.locator('#terminal')).toBeHidden()
   await expect(page.locator('#prompt')).toBeHidden()
+})
+
+test('R3 • smoke • native Escape closes one dialog at a time and leaves an idle room alone', async ({ page }) => {
+  await boot(page)
+  // Observe the browser events after the game's listeners have run. A manual
+  // close inside a canceled request would look identical in a screenshot.
+  const requests = await page.evaluateHandle(() => {
+    const seen: { panel: string, prevented: boolean }[] = []
+    for (const panel of document.querySelectorAll('dialog')) {
+      panel.addEventListener('cancel', e => seen.push({ panel: panel.id, prevented: e.defaultPrevented }))
+    }
+    return seen
+  })
+  await approachConsole(page)
+  await openTerminal(page)
+  await submit(page, 'ip addr')
+  await page.locator('#console-hint').click()
+  await expect(page.locator('#terminal-hint')).toBeVisible()
+  const command = page.locator('#command')
+  await command.fill('ip rou')
+  await page.locator('#console-guide').click()
+  await expect(page.locator('#book')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#book')).toBeHidden()
+  await expect(command).toBeFocused()
+  await expect(command).toHaveValue('ip rou')
+  await closeTerminal(page)
+  await openTerminal(page)
+  await expect(page.locator('#terminal-hint')).toBeHidden()
+  await expect(command).toHaveValue('ip rou')
+  await page.keyboard.press('ArrowUp')
+  await expect(command).toHaveValue('ip addr')
+  await page.keyboard.press('ArrowDown')
+  await expect(command).toHaveValue('ip rou')
+  await page.getByRole('button', { name: 'Close terminal' }).click()
+  await expect(page.locator('#room')).toBeFocused()
+  await page.keyboard.press('m')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#chart')).toBeHidden()
+  await expect(page.locator('#room')).toBeFocused()
+  expect(await requests.jsonValue()).toEqual([
+    { panel: 'book', prevented: false },
+    { panel: 'terminal', prevented: false },
+    { panel: 'chart', prevented: false },
+  ])
+  await page.locator('#map').focus()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#map')).toBeFocused()
+  await walk(page, 's', 864)
+  await expect(page.locator('#prompt')).toBeHidden()
+})
+
+test('R3 • fullscreen may use Escape before the console receives it', async ({ page }) => {
+  await boot(page)
+  await approachConsole(page)
+  const toggle = page.locator('#fullscreen')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-label', 'Exit fullscreen')
+  await openTerminal(page)
+  await page.locator('#command').fill('ip rou')
+  await page.keyboard.press('Escape')
+  // The browser can leave fullscreen first or pass the key to the dialog.
+  await expect.poll(() => page.evaluate(() =>
+    Boolean(document.fullscreenElement && document.querySelector('#terminal[open]')),
+  )).toBe(false)
+  if (await page.locator('#terminal').isVisible()) {
+    await expect(toggle).toHaveAttribute('aria-label', 'Enter fullscreen')
+    await expect(page.locator('#command')).toHaveValue('ip rou')
+    await closeTerminal(page)
+  }
+  await expect(page.locator('#room')).toBeFocused()
 })
 
 test('R3–R4 • markup, input bounds, history, clear and scrollback', async ({ page }) => {

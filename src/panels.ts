@@ -10,7 +10,7 @@ type Controls = {
   visit(id: Station): void
   hardware(item: Equipment): void
   answer(id: string): Snapshot
-  resume(): void
+  focusGame(): void
 }
 
 // Native dialogs keep the map and reference pages above the room or debrief.
@@ -43,14 +43,15 @@ export class Panels {
     click('sensor', () => this.patch(true))
     click('fob', () => this.prove(false))
     click('phrase', () => this.prove(true))
-    click('close-reader', () => this.close(this.reader))
-    click('close-guide', () => this.close(this.book))
-    click('close-map', () => this.close(this.chart))
-    click('close-board', () => this.close(this.board))
-    for (const panel of [this.book, this.chart, this.board, this.reader, this.ending]) {
-      panel.addEventListener('cancel', event => {
-        event.preventDefault()
-        if (panel !== this.ending) this.close(panel)
+    click('close-reader', () => this.reader.close())
+    click('close-guide', () => this.book.close())
+    click('close-map', () => this.chart.close())
+    click('close-board', () => this.board.close())
+    // Older browsers can dismiss even a closedby="none" dialog. A completed
+    // room stays paused until the player chooses a destination or replay.
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      this.ending.addEventListener('close', () => {
+        if (this.state.completed && !this.ending.open) this.ending.showModal()
       }, { signal })
     }
     this.radio = new Radio(controls.answer, signal)
@@ -79,37 +80,39 @@ export class Panels {
     if (channel) this.radio.tune(channel)
   }
 
-  private close(panel: HTMLDialogElement) {
-    panel.close()
-    if (!this.ending.open) this.controls.resume()
+  private open(panel: HTMLDialogElement) {
+    // Set the native return target before opening, keeping the exact debrief
+    // control when a player opens the guide or map from a finished room.
+    if (!this.ending.open) this.controls.focusGame()
+    panel.showModal()
   }
 
   private select(id: Station) {
     this.chart.close()
     this.ending.close()
     this.controls.visit(id)
-    this.controls.resume()
+    this.controls.focusGame()
   }
 
   private patch(sensor: boolean) {
-    this.close(this.board)
+    this.board.close()
     this.controls.hardware(sensor ? 'sensor' : 'auxiliary')
   }
 
   private prove(phrase: boolean) {
-    this.close(this.reader)
+    this.reader.close()
     this.controls.hardware(phrase ? 'phrase' : 'fob')
   }
 
   chooseProof() {
-    this.reader.showModal()
+    this.open(this.reader)
   }
 
   chooseInput() {
     get('patch-help').textContent = missions[3].rack[2]
     get('auxiliary').setAttribute('aria-pressed', String(!this.state.sensor))
     get('sensor').setAttribute('aria-pressed', String(this.state.sensor))
-    this.board.showModal()
+    this.open(this.board)
   }
 
   private guide() {
@@ -129,20 +132,20 @@ export class Panels {
       sample.textContent = command
       if (insert) sample.addEventListener('click', () => {
         input.value = command
-        this.close(this.book)
+        this.book.close()
       }, { once: true })
       row.append(sample, usage)
       return row
     }))
     referenceLinks(get('references'), id)
-    this.book.showModal()
+    this.open(this.book)
     this.book.scrollTop = 0
   }
 
   private map() {
     this.controls.stop()
     this.routes.open(this.state)
-    this.chart.showModal()
+    this.open(this.chart)
     this.chart.scrollTop = 0
   }
 
@@ -189,11 +192,11 @@ export class Panels {
     if (this.radio.open) {
       if (choose) this.radio.handle(key)
     } else if (this.book.open) {
-      if (choose && key === 'g') this.close(this.book)
+      if (choose && key === 'g') this.book.close()
     } else if (this.chart.open) {
       if (key === 'arrowleft' || key === 'arrowright') e.preventDefault()
       if (choose) this.routes.handle(key, id => this.select(id))
-      if (choose && key === 'm') this.close(this.chart)
+      if (choose && key === 'm') this.chart.close()
     } else if (this.reader.open) {
       if (choose && (key === '1' || key === '2')) this.prove(key === '2')
     } else if (this.board.open) {

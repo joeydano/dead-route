@@ -41,7 +41,7 @@ export class Interface {
     const options = { signal: this.events.signal }
     this.panels = new Panels({
       stop: () => this.stop(),
-      resume: () => (this.terminal.open ? this.input : this.room).focus({ preventScroll: true }),
+      focusGame: () => (this.terminal.open ? this.input : this.room).focus({ preventScroll: true }),
       visit: id => this.actions.visit(id),
       hardware: item => this.operate(item),
       answer: actions.answer,
@@ -54,14 +54,10 @@ export class Interface {
     get('hint').addEventListener('click', () => this.hint(), options)
     get('console-hint').addEventListener('click', () => this.hint(), options)
     get('dismiss').addEventListener('click', () => this.dismiss(), options)
-    get('disconnect').addEventListener('click', () => this.closeTerminal(), options)
+    get('disconnect').addEventListener('click', () => this.terminal.close(), options)
     get('command-form').addEventListener('submit', event => {
       event.preventDefault()
       this.submit()
-    }, options)
-    this.terminal.addEventListener('cancel', event => {
-      event.preventDefault()
-      this.closeTerminal()
     }, options)
     const fullscreen = get<HTMLButtonElement>('fullscreen')
     fullscreen.hidden = !document.fullscreenEnabled
@@ -74,7 +70,8 @@ export class Interface {
       }
     }, options)
     document.addEventListener('fullscreenchange', () => {
-      fullscreen.setAttribute('aria-label', document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen')
+      fullscreen.title = document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen'
+      fullscreen.setAttribute('aria-label', fullscreen.title)
     }, options)
   }
 
@@ -122,7 +119,7 @@ export class Interface {
   }
 
   private keydown(e: KeyboardEvent) {
-    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
     const key = e.key.toLowerCase()
     if (!get('startup').hidden || this.panels.handle(e, key)) return
     if (this.terminal.open) {
@@ -139,11 +136,12 @@ export class Interface {
     if (movement.has(key)) {
       e.preventDefault()
       if (!e.repeat) this.keys.add(key)
-    } else if (!e.repeat && (key === 'h' || key === 'e' || key === 'escape')) {
-      if (key !== 'escape') e.preventDefault()
+    } else if (key === 'escape' && !e.repeat && !this.notice.hidden) {
+      this.dismiss()
+    } else if (!e.repeat && (key === 'h' || key === 'e')) {
+      e.preventDefault()
       if (key === 'h') this.hint()
       if (key === 'e' && this.target) this.inspect(this.target)
-      if (key === 'escape') this.dismiss()
     }
   }
 
@@ -166,9 +164,10 @@ export class Interface {
   private inspect(target: Target) {
     this.stop()
     if (target === 'console') {
-      this.notice.hidden = true
+      // The browser returns focus here on both Escape and the Close button.
+      this.dismiss()
+      get('terminal-hint').hidden = true
       this.terminal.showModal()
-      this.input.focus()
       this.log.scrollTop = this.log.scrollHeight
     } else if (target === 'rack' && this.station === 3) {
       this.notice.hidden = true
@@ -221,13 +220,6 @@ export class Interface {
 
   private dismiss() {
     this.notice.hidden = true
-    this.room.focus({ preventScroll: true })
-  }
-
-  private closeTerminal() {
-    this.stop()
-    this.terminal.close()
-    get('terminal-hint').hidden = true
     this.room.focus({ preventScroll: true })
   }
 

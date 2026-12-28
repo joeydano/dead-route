@@ -36,7 +36,7 @@
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18c0-5-4-4-4-10a7 7 0 1 1 14 0c0 6-4 5-4 10zm1 4h4m-2-4v-6m-2-2 2 2 2-2"/></svg>
             Hint <kbd>H</kbd>
           </button>
-          <button id="fullscreen" aria-label="Enter fullscreen" title="Fullscreen">
+          <button id="fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen" hidden>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
           </button>
         </nav>
@@ -65,7 +65,7 @@
       <dialog id="terminal" aria-labelledby="console-title">
         <div class="panel-head">
           <h2 id="console-title"><span class="glyph">&gt;_</span> Maintenance console</h2>
-          <button id="disconnect" aria-label="Close terminal">Close <kbd>Esc</kbd></button>
+          <button id="disconnect" aria-label="Close terminal" aria-keyshortcuts="Escape">Close <kbd>Esc</kbd></button>
         </div>
         <div class="console-info">
           <span><span id="subject">Controller</span> <strong id="device">192.168.20.15</strong></span>
@@ -87,7 +87,7 @@
           <button id="console-hint">Hint</button>
         </div>
       </dialog>
-      <dialog id="ending" aria-labelledby="end-title">
+      <dialog id="ending" aria-labelledby="end-title" closedby="none">
         <div class="eyebrow"><i class="diamond"></i><span id="cleared-room"></span></div>
         <h2 id="end-title"></h2>
         <ol id="route"></ol>
