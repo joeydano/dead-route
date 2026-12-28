@@ -1,8 +1,8 @@
-# The Silent Relay · verification
+# The harbor run · verification
 
-Tested 27 December 2026 on the local production game under `/dead-route/`. The runtime revision is `cc7186e`. See [the README](../README.md) for repeatable commands.
+Tested 27 December 2026 on the local production game under `/dead-route/`. The runtime revision is `5fca3d1`. See [the README](../README.md) for repeatable commands.
 
-## Room acceptance
+## Original relay acceptance
 
 Both columns use Chromium 161.0.8219.4. The smaller viewport has reduced motion enabled. Each run uses keyboard events, the rendered technician and shutter, and visible HTML feedback. Playwright advances frame time deterministically. No test-only game controls are exposed.
 
@@ -16,23 +16,35 @@ Both columns use Chromium 161.0.8219.4. The smaller viewport has reduced motion 
 | R6 | The open threshold triggers the debrief. Keyboard replay and reload restore the fault, position, controls, history and hints. | Pass | Pass |
 | R7 | Three hints in order across the room and terminal, visible status and controls, reduced-motion equivalents | Pass | Pass |
 
-**Firefox smoke passed** on Firefox 162.0.1 at 1280 × 720. The smoke case repairs without ping, relocks the door, walks against it, restores the route, exits, replays and reloads.
+## Campaign acceptance
 
-The release suite runs eight Chromium cases per viewport and one Firefox smoke case. The full journey reported no browser errors, failed assets, external requests or requests triggered by a command. Two separate negative tests intentionally simulate a missing module and a successful HTTP response containing HTML. Both leave a readable error in place of the room.
+| Scenario | Observed behavior in the production build |
+| --- | --- |
+| Complete run | Start in the relay, clear all five stations by keyboard, see the arrival radio call, replay the beacon, reload and see an empty chart. |
+| Tide office | A reply from .41 coexists with an archive response. Fixing the A record restores live readings. Putting it back removes them. |
+| Pump gallery | Starting alone leaves the interlock closed. Enabling as well opens it. Reconnecting the auxiliary signal closes the west exit and blocks the player. |
+| Sorting vault | Reach the ticket around the conveyor. Adding reader alone keeps the audit on hold. Removing editor clears it. |
+| Lighthouse | The desk rejects an unverified origin and failed prior checks. The bench fails V1. Substituting a different release after testing fails. Promotion lights the beacon. Rollback closes the exit. |
+| Guide and hints | Read examples, preserve an existing draft, fill an empty prompt without submitting, see three ordered hints and inspect the external link attributes. Opening the guide causes no request. |
+| Rendering | Each station has a distinct image. With reduced motion enabled, idle frames stay identical. Switching away and returning restores the first station’s image and initial hint. |
 
-**17/17 release cases and 24/24 extended cases passed.** The extended run used all eight cases in Firefox, Chromium with WebGL disabled and Chromium at 125% display scaling. Real-time keyboard runs also reached the debrief in both browsers and the Canvas fallback. The visual checks wait for the browser to present the current canvas while keeping game time fixed. The Firefox shutter case passed eight consecutive runs after this adjustment.
+**28 of 28 standard checks and 39 of 39 extended checks passed.** The standard suite uses thirteen Chromium cases per viewport and two Firefox smoke cases. Firefox 162.0.1 at 1280 × 720 plays the full journey and the separate repair, relock, replay and reload loop. The extended run uses all thirteen cases in Firefox, Chromium with WebGL disabled and Chromium at 125% display scaling. The game exposes no test controls. The tests use keyboard events, visible output and rendered pixels.
+
+The full journey checks page errors and requests outside the preview. The relay case also checks failed assets and requests triggered by commands. Two negative tests intentionally simulate a missing module and a successful HTTP response containing HTML. Both leave a readable error in place of the room.
+
+During development Firefox once presented the previous walking frame after a key release. Two screenshots taken without advancing the game clock showed helmet positions two logical pixels apart. The position helper now waits for consecutive equal samples before comparing them. The original equality check passed ten consecutive focused Firefox runs.
 
 ## Simulation and browser link
 
-- Blood 0.0.25 check passed with zero lint findings. All 12 tests passed on the VM, native and native release engines.
-- The guarded native run passed 4,096 cases each for address round trips, arbitrary command bytes and mixed actions. These runtime checks exercise contracts without establishing a formal proof.
-- The native program and browser adapter returned identical bytes on 820 actions, including every possible gateway host octet and two completions. Another 10,000 commands after warm-up left WebAssembly memory at the same size.
+- Blood 0.0.25 check passed with zero lint findings. All 18 tests passed on the VM, native and native release engines.
+- The guarded native run passed 4,096 cases each for address round trips, arbitrary command bytes, mixed relay actions and campaign interleavings. These runtime checks exercise contracts without establishing a formal proof.
+- The native program and browser adapter returned identical bytes on 1,044 actions, including every gateway host octet, repeated five-station journeys and twelve completions. Another 10,000 commands after warm-up left WebAssembly memory at the same size.
 - The isolated Chromium probe passed the two integer cases, multibyte text, forced growth, 256 and 257 byte inputs, short output and missing asset. The game module has zero host imports.
 - Strict TypeScript checks passed. The project-local Blood checksum, Fedora package signatures and a clean install from the npm lockfile were verified.
 
 ## Foreground performance
 
-Run `npm run perf -- --headed` with the Chromium window focused. The script builds the static game, starts a loopback preview and disables the browser cache in three fresh contexts. Startup runs from navigation start to the first Phaser post-render event with movement installed. Transfer values sum browser Resource Timing entries, including the browser's header allowance. They describe this preview server's compression.
+Run `npm run perf -- --headed` for the original relay loop and `npm run perf -- --headed --harbor` for all five rooms. Keep Chromium focused. Both build the game, start a loopback preview and disable the cache in three fresh contexts. Startup runs from navigation start to the first Phaser post-render event with movement installed. Transfer sums browser Resource Timing entries, including the browser’s header allowance, under the preview server’s compression.
 
 | Environment | Value |
 | --- | --- |
@@ -40,18 +52,24 @@ Run `npm run perf -- --headed` with the Chromium window focused. The script buil
 | Processor and graphics | AMD Ryzen AI 7 350, Radeon 860M via ANGLE and radeonsi |
 | Browser and viewport | Chromium 161.0.8219.4, headed, 1280 × 720, pixel ratio 1, measured 60 Hz |
 | Power | AC connected, platform profile `custom` |
-| Cold loads | 184.2 ms, 125.7 ms, 125.8 ms |
-| Median first controllable frame | **125.8 ms** |
-| Transfer each load | **453,745 B** total, including **14,698 B** for WebAssembly |
-| WebAssembly size | 33,961 B on disk, 14,398 B encoded body |
+| Transfer each load | **481,340 B** total, including **23,768 B** for WebAssembly |
+| WebAssembly size | 57,732 B on disk, 23,468 B encoded body |
 
-The 30,006.4 ms foreground sample included walking to the console, listing the route, probing the controller, replacing the gateway, moving west and crossing east. It covered three repairs and two completions. No interval was dropped.
+| Run | Three cold loads in ms | Median | Duration | Repairs | Crossings |
+| --- | --- | --- | --- | --- | --- |
+| Relay loop | 147.2, 122.1, 124.1 | 124.1 ms | 30,006.5 ms | 3 | 2 |
+| Harbor run | 165.5, 123.6, 124.9 | 124.9 ms | 35,884.1 ms | 5 | 5 |
 
-| Intervals | p50 | p95 | Maximum | Strictly over 33 ms |
-| --- | --- | --- | --- | --- |
-| 1,797 | 16.7 ms | 16.8 ms | 17.6 ms | 0 (0%) |
+The [relay loop](../scripts/measure.mjs) includes walking to the console, listing the route, probing the controller, replacing the gateway, moving west, crossing east and replay. The [harbor run](../scripts/harbor-run.mjs) includes the first visit to each room, diagnostics, repairs, a sensor connection, a lens test and physical exits. Scripted durations measure the rendering workload. They exclude any time a learner would need to read, think or explore.
 
-These are animation frame timestamps on one local machine. They do not measure physical display latency, remote downloads, low-power systems or the relative speed of different programming languages. Vite warns about the Phaser chunk at approximately 1.44 MB minified. It transferred 377,482 B in this run and is cached separately from the room.
+| Sample | Intervals | p50 | p95 | Maximum | Strictly over 33 ms |
+| --- | --- | --- | --- | --- | --- |
+| Relay loop | 1,797 | 16.7 ms | 16.8 ms | 17.6 ms | 0 (0%) |
+| Complete harbor run | 2,149 | 16.7 ms | 16.8 ms | 17.5 ms | 0 (0%) |
+
+The five stops contributed 345, 371, 372, 397 and 664 intervals in order. No interval was discarded. Each interval belongs to the room visible at its end. One earlier run before optimizing texture loading recorded a 33.4 ms interval at the lighthouse. The renderer now uploads immutable textures without an extra editable pixel copy and shares one sheet among the pump rotors. Comparing the five starting views with the earlier build under reduced motion gave identical pixels. The beam’s prepainted glow changed blended colors by at most 3 on a 0–255 scale.
+
+These are animation timestamps on one local machine. They do not measure physical display latency, remote downloads, low-power systems or the relative speed of different languages. Vite warns about the Phaser chunk at approximately 1.44 MB minified. It transferred 377,482 B in these runs and is cached separately.
 
 ## First-time player check · open
 
@@ -64,7 +82,7 @@ A first-time human playtest remains outstanding. The automated tests know the so
 
 ## Boundaries and next work
 
-- One room, one fault, one ending. There is no real shell, live networking, account, persistent save, campaign, audio or mobile control scheme.
-- The simulation specializes in one shared client, two fixed /24 networks, one forwarding router and a healthy controller. It models outcomes and has no packet timers, DNS, packet loss or background polling loop.
-- No runtime dependencies are missing in this checkout. Playwright uses its Ubuntu 24.04 fallback binaries on Fedora. Both browsers ran successfully. Other operating systems, Safari and physical mobile devices remain untested.
-- Use the first player's notes to refine clues before adding another fault. Agree on the next lesson's evidence and repair conditions, then add deterministic test cases in Blood. Compare the baseline on a lower-power laptop before expanding the visual workload.
+- The session lasts until reload. There is no real shell, live networking, account, persistent save, audio or mobile control scheme. The optional web links require connectivity.
+- See [mission notes](MISSIONS.md) for the simplified DNS, unit, authorization and release models. Every repair is specific to its fixture.
+- No runtime dependencies are missing in this checkout. Playwright uses Ubuntu 24.04 fallback binaries on Fedora. Both browsers ran successfully. Safari, other operating systems and physical mobile devices remain untested.
+- Have a new player explain the difference between reachability and service identity, why a running unit can still need enabling, and which rights should remain after the audit. Use those answers to revise the clues. Compare the same route on a lower-power laptop before increasing visual complexity.

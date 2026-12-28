@@ -1,32 +1,47 @@
-# The Silent Relay · architecture
+# The harbor run · architecture
 
-This room has one source of truth for the network and the mission. Blood makes each decision. The browser handles the walk, the drawings and the text the player sees. The complete game runs in one tab.
+Blood owns the simulated equipment, console commands, authorization, completion and the session record for all five rooms. The browser handles the walk, the drawings and the text the player sees. The complete game runs in one tab.
 
 ## From a keypress to the shutter
 
 ```mermaid
 flowchart LR
-    keys["Keyboard and HTML controls"] --> room["Phaser room"]
-    room -->|reset, submit, cross| link["WebAssembly adapter"]
+    keys["Keyboard and HTML controls"] --> room["Phaser harbor scene"]
+    room -->|visit, submit, use equipment, cross| link["WebAssembly adapter"]
     link -->|relay_step| action["Blood actions"]
     action --> commands["Command parser"]
-    commands --> network["Station and paths"]
-    network -->|reachability and service| commands
-    commands -->|updated state| action
+    action --> hardware["Board or bench"]
+    commands --> fixture["Current station model"]
+    hardware --> fixture
+    fixture -->|updated facts and gate state| action
     action -->|one reply| link
     link -->|snapshot| room
     room --> barrier["Collision barrier"]
-    room --> art["Shutter, lights and cable"]
-    room --> ui["Terminal, objective and ending"]
+    room --> art["Shutter and equipment artwork"]
+    room --> ui["Console, guide, chart and debrief"]
 ```
 
 1. [Startup](../src/main.ts) loads `game.wasm` under the configured base path. [The loader](../src/wasm.ts) rejects unexpected imports, runs the module's constructors once and provides memory through Blood's allocator. A missing or invalid module leaves a visible error.
 2. [The interface](../src/interface.ts) keeps movement separate from terminal input. Enter delivers one submission. Escape restores room focus. Changing focus clears held keys. Hints, visible scrollback and history belong to the current attempt.
-3. [The adapter](../src/simulation.ts) passes a bounded UTF-8 command or a discrete game action to [Blood](../sim/bridge.blood). Blood checks size before decoding. It commits the gateway, door and completion flags only when the full response fits. [The ABI notes](BLOOD_NOTES.md) specify offsets and lifetimes.
-4. [The console](../sim/terminal.blood) validates the command and any gateway, then asks [the station model](../sim/network.blood) about the path. Reads leave the configuration intact. An accepted edit recalculates authorization immediately. The model uses no time, randomness, files, network or host commands.
-5. [The room](../src/room.ts) applies the same reply to its blocking collider, shutter artwork and status labels. Unlocking alone never finishes the room. Crossing the separate threshold sends an action. Blood permits a single completion and ignores later commands until reset.
+3. [The adapter](../src/simulation.ts) passes a bounded UTF-8 command or a discrete game action to [Blood](../sim/bridge.blood). Blood checks size before decoding. It commits the equipment state, door, completion flag and cleared stops only when the full response fits. [The ABI notes](BLOOD_NOTES.md) specify offsets and lifetimes.
+4. [The console](../sim/terminal.blood) handles shared input rules. Only the active station receives the tokenized command. Physical controls take a separate action path. Reads leave the configuration intact. After an interaction, Blood checks the active fixture’s success condition. The model uses no time, randomness, files, network or host commands.
+5. [The room](../src/room.ts) applies the same reply to its blocking collider, shutter artwork and status labels. Unlocking alone never finishes the room. Crossing the separate threshold sends an action. Blood permits a single completion and ignores later commands until replay or station selection.
 
-## The packet's round trip
+## Station boundaries
+
+| Station | Blood module | What changes on the screen |
+| --- | --- | --- |
+| Relay | [Network](../sim/network.blood) and [terminal](../sim/terminal.blood) | The last octet identifies the local gateway. The cable pulses when the remote service is reachable. |
+| Tide | [Name and responders](../sim/tide.blood) | The active A record chooses the archive, the live receiver or silence. A live response lights the receiver. |
+| Pumps | [Input and unit](../sim/pumps.blood) | The patch cable, RUN lamp and BOOT lamp follow separate fields. |
+| Sorter | [Roles and effective rights](../sim/access.blood) | Three indicators show assigned roles. The conveyor runs only with clearance. |
+| Beacon | [Release desk](../sim/beacon.blood) | The bench and lamp have separate indicators. A failed trial leaves the live build intact. |
+
+For example, connecting input B through the [patch board](../src/panels.ts) sends action 4. Blood changes the sensor field, leaving the failed service and disabled boot setting alone. The cable moves. Submitting `systemctl enable --now pump-watch` now changes both unit fields and the authorization flag. Both pilot lamps light, the terminal reports the result, the objective points west and the shutter collider deactivates. Reconnecting A before leaving fails the unit, keeps the enabled setting and reactivates the collider.
+
+[Route selection](../src/panels.ts) requests a fresh station from Blood, even on replay. The session bit for a visit is earned only on crossing. [Scene entry](../src/room.ts) replaces the barriers, moves the same player body and assigns the new desk and shutter positions. One set of listeners handles the whole run. The per-visit log, draft, history, hint index and position are disposable. Reloading the page creates a new simulation. See [mission notes](MISSIONS.md) for fixtures and solutions.
+
+## The first packet's round trip
 
 The console and door share one client. Both links are fixed /24 networks. Only the modeled endpoints can answer. All commands in the game use simulated administrative access.
 
@@ -53,8 +68,8 @@ The two test-only variations isolate the reason for a failure. The playable miss
 ## Rendering and cost
 
 - [Layout](../src/layout.ts) uses a 496 × 264 logical room, integer scaling at the two target sizes and a 14 × 8 foot collision box. The desk, cabinets, walls and shutter use static bodies. Diagonal speed is normalized.
-- [Original pixel art](../src/art/) is drawn into cached textures at startup. [Scenery](../src/scenery.ts) reuses the sprites, signal lights, rain frames and cable path. Reduced motion keeps static shapes, text and the final door positions. Walking never calls Blood.
-- [HTML](../index.html) and [CSS](../src/style.css) keep the terminal selectable and the replay control keyboard accessible. Output uses plain text. History and visible entries each have a 100-entry cap. Overlong input never executes a shortened prefix.
+- [Original pixel art](../src/art/) is drawn into cached textures on the first visit to each station. [Scenery](../src/scenery.ts) reuses the player, signal lights and console. Small [animation strips](../src/art/film.ts) select prepainted frames for changing equipment and water. Each frame looks at the last immutable snapshot. Reduced motion keeps static shapes, text and the final door positions. Walking never calls Blood.
+- [HTML](../index.html) and [CSS](../src/style.css) keep the terminal selectable and the replay control keyboard accessible. The [field guide](../src/guides.ts) is bundled. Its optional links open only on a player click or keyboard activation. Output uses plain text. History and visible entries each have a 100-entry cap. Overlong input never executes a shortened prefix.
 - [Vite](../vite.config.ts) bundles Phaser's Arcade edition as a separate cacheable file. Fonts, icons and WebAssembly are local. Only the test runner uses standard input and output. The browser probe, test programs and Floorplan are outside the production artifact.
 
 ## Maintaining the map

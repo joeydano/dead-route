@@ -1,10 +1,20 @@
-# Dead Route · The Silent Relay
+# Dead Route · The harbor run
 
-A recovery technician walks into a dark relay station. The local router still answers, but the security door has lost contact with its controller. Inspect the equipment, work out why and walk through the exit.
+A storm has cut off the port. The relief ferry *Meridian* is waiting offshore and the night shift has until dawn to get the harbor working. Walk through five pixel-art stations, examine the equipment and repair the fault in each one. There is no countdown.
 
-This is a single-room browser RPG. The terminal operates entirely inside a Blood simulation. No command contacts a real host or changes your computer's network.
+Blood runs the console and equipment simulation locally in WebAssembly. No command contacts a real host, changes a permission or deploys software. The field guide works without outside services. Optional reading links open external documentation in a new tab.
 
-![An orange-helmeted technician faces a dark relay station with a router rack, an amber console and a locked security shutter.](docs/relay-01.png)
+![A technician in an orange hard hat on the moonlit tide deck. A rotating scope monitors the harbor.](docs/tide-02.png)
+
+## Stations
+
+| Stop | Room | What you investigate |
+| --- | --- | --- |
+| 01 | [The Silent Relay](docs/relay-01.png) | Why a router answers while the remote door controller stays silent |
+| 02 | [False Bearing](docs/tide-02.png) | How a working DNS lookup can reach the wrong service |
+| 03 | [Cold Start](docs/pump-03.png) | What it takes to get a monitor running now and after the next reboot |
+| 04 | [Paper Trail](docs/sorter-04.png) | Which permissions the cargo sorter actually needs |
+| 05 | [First Light](docs/beacon-05.png) | How to test a beacon release without disturbing the live light |
 
 ## Play locally
 
@@ -16,10 +26,14 @@ In this prepared checkout, run `npm run dev` and open [the relay station](http:/
 | Inspect equipment or open the console | E near a marked object |
 | See a hint | H in the room or the Hint button in either view |
 | Use the terminal | Type `help`, press Enter to submit, use ↑ and ↓ for history |
-| Close the console or a clue | Escape |
-| Start over | Replay after crossing, or reload the page |
+| Read a field guide | G in the room or debrief, or Field guide in the terminal. Select a diagnostic to fill an empty prompt |
+| Choose a station | M opens the route chart. Press 1 through 5, or select a stop |
+| Connect a pump input | Press E at the board, then 1 for A or 2 for B |
+| Test a staged release | Press E at the lens bench |
+| Close the top panel or dismiss a clue | Escape |
+| After crossing | Enter continues to the next stop or chart. R replays the same room |
 
-Use a desktop keyboard. The room honors the browser's reduced motion setting. Progress lasts for one page visit. Try the room before reading the walkthrough or technical notes.
+Use a desktop keyboard. The game honors reduced motion. You start in the relay and can practice any station in any order. Switching or replaying resets that room. The chart remembers your crossings in this tab until reload. Finish all five for the ferry’s final radio call.
 
 ## Fresh checkout
 
@@ -56,18 +70,19 @@ Open [the production preview](http://127.0.0.1:4173/dead-route/). Serve the cont
 | `npm test` | Native tests, native/WebAssembly byte comparison, memory stability and strict TypeScript checks |
 | `npm run blood -- test --engine vm` | Same tests on the Blood VM |
 | `npm run blood -- test --engine native --release` | Native release build |
-| `npm run test:generated` | Three guarded tests with 4,096 seeds each |
+| `npm run test:generated` | Four guarded tests with 4,096 seeds each |
 | `npm run test:bridge` | Isolated Chromium probe for numbers, UTF-8, buffer bounds, growth and missing files |
 | `npm run test:e2e` | Builds and plays the actual artifact in Chromium and Firefox on loopback port 4177 |
 | `npm run test:extended` | Runs the full suite in Firefox, Chromium without WebGL and Chromium at 125% display scaling |
-| `npm run perf -- --headed` | Measures a foreground production tab on port 4181. Keep the window focused for the run |
+| `npm run perf -- --headed` | Measures three cold loads and 30 seconds of relay play. Keep the production window focused |
+| `npm run perf -- --headed --harbor` | Measures the complete route including first visits and reports each room separately |
 
 - [Architecture and data flow](docs/ARCHITECTURE.md) includes how to refresh the local Blood-aware Floorplan.
 - [Blood implementation notes](docs/BLOOD_NOTES.md) include the pinned skill, verified conventions, compiler commands and memory layout.
 - [Acceptance results and performance](docs/VERIFICATION.md) include the remaining first-time playtest and known limitations.
 
 <details>
-<summary>Spoiler · Walkthrough and diagnosis</summary>
+<summary>Spoilers · First repair and all five walkthroughs</summary>
 
 Walk north to the rack and press E. The door on the east wall supplies a second address. Visit the central console and press E. Enter these lines **only in the game's simulated console**.
 
@@ -83,6 +98,8 @@ ping 192.168.20.15
 
 The console and door use the same host. Its connected /24 reaches the local router directly. The old default gateway at 192.168.10.254 never answers. Switching to the router sends traffic to the other network, and the controller can reply through 192.168.20.1. The door checks its service automatically, so the pings are optional.
 
-Close with Escape and walk east through the opening. If you approach above or below the shutter, line up with the arrows. Press Enter on Replay for a fresh attempt.
+Close with Escape and walk east through the opening. If you approach above or below the shutter, line up with the arrows. Press Enter to continue to the tide office or R to try the relay again.
+
+See the [mission guide](docs/MISSIONS.md) for the evidence, repair conditions and two paths through each of the five stations.
 
 </details>
