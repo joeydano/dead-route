@@ -24,7 +24,7 @@ flowchart LR
     room --> ui["Console, guide, chart and debrief"]
 ```
 
-1. [Startup](../src/main.ts) loads `game.wasm` under the configured base path. [The loader](../src/wasm.ts) rejects unexpected imports, runs the module's constructors once and provides memory through Blood's allocator. A missing or invalid module leaves a visible error.
+1. [Startup](../src/main.ts) loads `game.wasm` under the configured base path. Its filename stays the same across builds, so [the loader](../src/wasm.ts) asks the server to revalidate cached copies. It rejects unexpected imports, runs the module's constructors once and provides memory through Blood's allocator. A missing or invalid module leaves a visible error.
 2. [The interface](../src/interface.ts) keeps movement separate from terminal input. Enter delivers one submission. Opening a dialog, leaving the tab or losing window focus clears held movement keys. Hints, visible scrollback and history belong to the current attempt.
 3. [The adapter](../src/simulation.ts) passes a bounded UTF-8 command or a discrete game action to [Blood](../sim/bridge.blood). Blood checks size before decoding. It commits the equipment state, door, completion flag and cleared stops only when the full response fits. [The ABI notes](BLOOD_NOTES.md) specify offsets and lifetimes.
 4. [The console](../sim/terminal.blood) handles shared input rules. Only the active station receives the tokenized command. Physical controls take a separate action path. Reads leave the configuration intact. After an interaction, Blood checks the active fixture’s success condition. The model uses no time, randomness, files, network or host commands.

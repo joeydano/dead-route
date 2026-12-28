@@ -350,6 +350,16 @@ test('R5 • the shutter follows the lock and respects reduced motion', async ({
   await seeDoor(closed)
 })
 
+test('an interrupted simulation download can be retried by reloading the game', async ({ page }) => {
+  await page.route('**/dead-route/game.wasm', route => route.abort(), { times: 1 })
+  await page.goto('./')
+  await expect(page.getByRole('alert')).toContainText('Check your connection and reload.')
+  await expect(page.locator('canvas')).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('#map')).toBeEnabled()
+  await expect(page.locator('#startup')).toBeHidden()
+})
+
 test('missing WASM gives a readable startup error', async ({ page }) => {
   await page.route('**/dead-route/game.wasm', route => route.fulfill({ status: 404 }))
   await page.goto('./')

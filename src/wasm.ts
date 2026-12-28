@@ -17,8 +17,10 @@ export function bindBlood(module: WebAssembly.Module) {
 }
 
 export async function loadBlood(url: string) {
-  const response = await fetch(url).catch(cause => {
-    throw Error(`Unable to load ${url}. Check the local server and reload.`, { cause })
+  // game.wasm has a stable URL. Revalidate even a fresh cached copy so a
+  // returning player can pick up a new simulation alongside the new JS.
+  const response = await fetch(url, { cache: 'no-cache' }).catch(cause => {
+    throw Error(`Unable to load ${url}. Check your connection and reload.`, { cause })
   })
   if (!response.ok) throw Error(`Unable to load ${url} (HTTP ${response.status})`)
   // Some static hosts return a fallback HTML page with a successful status.
