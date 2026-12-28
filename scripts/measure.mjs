@@ -10,7 +10,8 @@ import { harborRun } from './harbor-run.mjs'
 
 const viewport = { width: 1280, height: 720 }
 const headed = process.argv.includes('--headed')
-const tour = process.argv.includes('--harbor')
+const fullStation = process.argv.includes('--station')
+const roomsToVisit = fullStation ? 10 : process.argv.includes('--harbor') ? 5 : 1
 const percentile = (values, p) => values.toSorted((a, b) => a - b)[Math.ceil(values.length * p) - 1]
 const round = n => Math.round(n * 100) / 100
 
@@ -89,11 +90,12 @@ async function play(page, signal) {
 
 async function sample(page) {
   const stop = new AbortController()
-  const frames = page.evaluate(tour => new Promise(resolve => {
+  const frames = page.evaluate(count => new Promise(resolve => {
     const station = document.querySelector('#stop-number')
     const ending = document.querySelector('#ending')
+    const chart = document.querySelector('#chart')
     const rooms = {}
-    let first, previous
+    let first, previous, arrival
     let visible = true
     const observe = now => {
       visible &&= document.visibilityState === 'visible' && document.hasFocus()
@@ -103,19 +105,21 @@ async function sample(page) {
       const id = station.textContent
       if (previous !== undefined) (rooms[id] ??= []).push(now - previous)
       previous = now
-      const done = tour ? id === '05' && ending.open : now - first >= 30_000
+      if (count === 10 && id === '10' && chart.open) arrival ??= now
+      const done = count === 10 ? arrival !== undefined && now - arrival >= 3100
+        : count === 5 ? id === '05' && ending.open : now - first >= 30_000
       if (!done) requestAnimationFrame(observe)
       else resolve({ rooms, visible, durationMs: now - first })
     }
     requestAnimationFrame(observe)
-  }), tour).finally(() => stop.abort())
+  }), roomsToVisit).finally(() => stop.abort())
   const [{ rooms, visible, durationMs }, actions] = await Promise.all([
-    frames, tour ? harborRun(page) : play(page, stop.signal),
+    frames, roomsToVisit > 1 ? harborRun(page, fullStation) : play(page, stop.signal),
   ])
   assert(visible, 'Window lost focus or visibility. Repeat the run in the foreground.')
   assert(actions.repairs > 0 && actions.wins > 0)
-  if (tour) {
-    assert.equal(Object.keys(rooms).length, 5)
+  if (roomsToVisit > 1) {
+    assert.equal(Object.keys(rooms).length, roomsToVisit)
     console.table(Object.entries(rooms).map(([station, times]) => ({ station, ...summary(times) })))
   }
   return { durationMs: round(durationMs), ...actions, ...summary(Object.values(rooms).flat()) }

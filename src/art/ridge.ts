@@ -10,17 +10,22 @@ function night(p: Pixels) {
   const rand = randomSequence(817)
   p.shade(0, 0, WIDTH, 78, '#090e34', '#5269b4')
   p.shade(0, 78, WIDTH, 31, '#5269b4', '#ef9091')
-  // Two curtains of light over the ridge, crossed by very thin cloud bands.
+  // Reuse one column of light per curtain. Only the height and opacity
+  // change across the sky. This avoids creating 1,984 separate gradients.
+  p.ctx.save()
   for (let i = 0; i < 2; i++) {
+    const tint = i ? '#4efadd' : '#9175f8'
+    const column = new Pixels(1, 43)
+    column.shade(0, 0, 1, 35, tint + '00', tint)
+    column.shade(0, 35, 1, 8, tint, tint + '00')
     for (let x = 0; x < WIDTH; x++) {
       const y = 34 + 14 * i + Math.round(Math.sin(x / 39 + i) * 12 + Math.sin(x / 19) * 6)
-      const a = Math.round(50 + 24 * Math.sin(x / 24 + i) + rand(27)).toString(16)
-      const tint = i ? '#4efadd' : '#9175f8'
-      p.shade(x, y - 34, 1, 35, tint + '00', tint + a)
-      p.rect(x, y, 1, 1 + rand(2), tint + a)
-      p.shade(x, y + 1, 1, 8, tint + a, tint + '00')
+      p.ctx.globalAlpha = Math.round(50 + 24 * Math.sin(x / 24 + i) + rand(27)) / 255
+      p.ctx.drawImage(column.canvas, x, y - 34)
+      p.rect(x, y, 1, 1 + rand(2), tint)
     }
   }
+  p.ctx.restore()
   for (let n = 0; n < 290; n++) {
     const x = rand(WIDTH), y = rand(74)
     p.rect(x, y, 1, 1, n % 4 ? '#e4e7ff88' : '#f4f9ff')

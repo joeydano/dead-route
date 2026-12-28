@@ -38,6 +38,11 @@ function dial(p: Pixels, x: number, y: number) {
 }
 
 function gears() {
+  // The rim repeats every tooth. Keep the 16 distinct spoke positions,
+  // but draw the concentric brass rings just once for both gears.
+  const rim = new Pixels(63, 63)
+  for (const [r, c] of [[26, INK], [25, '#e8a866'], [24, '#955435'], [22, '#ae7644'],
+    [20, '#482f32'], [19, '#100f22']] as const) rim.oval(31, 31, r, r, c)
   const gear = strip(233, 25, 63, 63, 16, (p, i) => {
     for (let j = 0; j < 16; j++) {
       const a = (j + i / 8) * Math.PI / 8
@@ -45,12 +50,12 @@ function gears() {
       p.line([polar(29, 29, a, 21), polar(29, 29, a, 27)], '#a66a41', 5)
       p.line([polar(30, 29, a, 22), polar(30, 29, a, 27)], '#edb967', 2)
     }
-    for (const [r, c] of [[26, INK], [25, '#e8a866'], [24, '#955435'], [22, '#ae7644'],
-      [20, '#482f32'], [19, '#100f22']] as const) p.oval(31, 31, r, r, c)
+    p.ctx.drawImage(rim.canvas, 0, 0)
     for (let j = 0; j < 8; j++) {
       const a = (j + i / 16) * Math.PI / 4
-      p.line([[29, 29], polar(29, 29, a, 21)], '#936141', 5)
-      p.line([[29, 29], polar(29, 29, a, 21)], '#f4b565')
+      const spoke: Point[] = [[29, 29], polar(29, 29, a, 21)]
+      p.line(spoke, '#936141', 5)
+      p.line(spoke, '#f4b565')
     }
     p.oval(31, 31, 9, 9, INK)
     p.oval(31, 31, 7, 7, '#9e623e')
