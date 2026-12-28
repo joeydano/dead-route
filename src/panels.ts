@@ -1,15 +1,13 @@
-import { coast } from './art/chart.ts'
+import { dialog, get } from './dom.ts'
 import { guides, referenceLinks } from './guides.ts'
 import { missions, numberOf } from './missions.ts'
-import { stations, type Snapshot, type Station } from './simulation.ts'
-
-export const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
-const dialog = (id: string) => get<HTMLDialogElement>(id)
+import type { Equipment, Snapshot, Station } from './simulation.ts'
+import { crossingReport, nextStop, StationMap } from './station-map.ts'
 
 type Controls = {
   stop(): void
   visit(id: Station): void
-  patch(sensor: boolean): void
+  hardware(item: Equipment): void
   resume(): void
 }
 
@@ -20,8 +18,9 @@ export class Panels {
   private readonly ending = dialog('ending')
   private readonly chart = dialog('chart')
   private readonly board = dialog('patch')
+  private readonly reader = dialog('reader')
   private readonly controls: Controls
-  private readonly choices: HTMLButtonElement[]
+  private readonly routes: StationMap
   private state!: Snapshot
 
   constructor(controls: Controls, signal: AbortSignal) {
@@ -30,39 +29,26 @@ export class Panels {
     for (const id of ['guide', 'console-guide', 'review']) click(id, () => this.guide())
     for (const id of ['map', 'end-map']) click(id, () => this.map())
     click('next', () => {
-      const next = stations.find(id => id > this.state.room)
-      if (next && !this.finished()) this.select(next)
+      const next = nextStop(this.state)
+      if (next) this.select(next)
       else this.map()
     })
     click('replay', () => this.select(this.state.room))
     click('auxiliary', () => this.patch(false))
     click('sensor', () => this.patch(true))
+    click('fob', () => this.prove(false))
+    click('phrase', () => this.prove(true))
+    click('close-reader', () => this.close(this.reader))
     click('close-guide', () => this.close(this.book))
     click('close-map', () => this.close(this.chart))
     click('close-board', () => this.close(this.board))
-    for (const panel of [this.book, this.chart, this.board, this.ending]) {
+    for (const panel of [this.book, this.chart, this.board, this.reader, this.ending]) {
       panel.addEventListener('cancel', event => {
         event.preventDefault()
         if (panel !== this.ending) this.close(panel)
       }, { signal })
     }
-    this.choices = stations.map(id => {
-      const button = document.createElement('button')
-      button.id = 'station-' + id
-      button.setAttribute('aria-keyshortcuts', String(id))
-      button.addEventListener('click', () => this.select(id), { signal })
-      const key = document.createElement('kbd')
-      key.textContent = numberOf(id)
-      const name = document.createElement('span')
-      name.textContent = missions[id].title
-      const skill = document.createElement('small')
-      skill.textContent = missions[id].skill
-      name.append(skill)
-      const mark = document.createElement('b')
-      button.append(key, name, mark)
-      return button
-    })
-    get('stops').replaceChildren(...this.choices)
+    this.routes = new StationMap(id => this.select(id), signal)
   }
 
   update(state: Snapshot) {
@@ -84,7 +70,16 @@ export class Panels {
 
   private patch(sensor: boolean) {
     this.close(this.board)
-    this.controls.patch(sensor)
+    this.controls.hardware(sensor ? 'sensor' : 'auxiliary')
+  }
+
+  private prove(phrase: boolean) {
+    this.close(this.reader)
+    this.controls.hardware(phrase ? 'phrase' : 'fob')
+  }
+
+  chooseProof() {
+    this.reader.showModal()
   }
 
   chooseInput() {
@@ -121,29 +116,9 @@ export class Panels {
     this.book.scrollTop = 0
   }
 
-  private complete(id: Station) {
-    return (this.state.cleared & (1 << (id - 1))) !== 0
-  }
-
-  private finished() { return stations.every(id => this.complete(id)) }
-
   private map() {
     this.controls.stop()
-    const id = this.state.room
-    const cleared = stations.filter(n => this.complete(n))
-    get('coast').replaceChildren(coast(id, cleared))
-    get('progress').textContent = cleared.length + ' / ' + stations.length + ' stations clear'
-    get('dispatch').textContent = this.finished()
-      ? 'Meridian is alongside. The relief crew is unloading at first light.'
-      : 'After the storm, the relief ferry Meridian waits outside the breakwater. Bring the harbor back online.'
-    this.choices.forEach((button, i) => {
-      const n = stations[i]!
-      button.setAttribute('aria-current', String(n === id))
-      button.lastElementChild!.textContent = this.complete(n) ? '✓ Clear' : n === id ? 'Here' : ''
-      button.setAttribute('aria-label', `${n} · ${missions[n].title} · ${missions[n].skill}` +
-        (this.complete(n) ? ' · cleared' : '') + (n === id ? ' · restart room' : ''))
-      if (n === id) button.lastElementChild!.textContent = this.complete(n) ? '✓ Replay' : 'Restart'
-    })
+    this.routes.open(this.state)
     this.chart.showModal()
     this.chart.scrollTop = 0
   }
@@ -152,8 +127,9 @@ export class Panels {
     this.controls.stop()
     const id = this.state.room
     const mission = missions[id]
-    const complete = this.finished()
-    get('cleared-room').textContent = numberOf(id) + '  //  ' + mission.title + (complete ? '  ·  5 / 5 clear' : '')
+    const { status, report, progress } = crossingReport(this.state)
+    get('cleared-room').textContent = numberOf(id) + '  //  ' + mission.title + '  ·  ' + progress
+    get('connection').textContent = status
     get('end-title').textContent = mission.result
     const route = get('route')
     route.setAttribute('aria-label', id === 1 ? 'Request and reply' : 'Repair summary')
@@ -174,13 +150,11 @@ export class Panels {
       return item
     }))
     get('lesson').textContent = mission.lesson
-    get('radio').textContent = complete
-      ? 'All five stations clear. Meridian is alongside. Relief supplies are coming ashore. Thank you, night shift.'
-      : mission.radio
+    get('radio').textContent = report
     referenceLinks(get('further'), id, true)
-    const next = stations.find(n => n > id)
-    get('next').textContent = next && !complete ? numberOf(next) + ' · ' + missions[next].title + ' →' : 'View route →'
-    get('end-map').hidden = !next || complete
+    const next = nextStop(this.state)
+    get('next').textContent = next ? numberOf(next) + ' · ' + missions[next].title + ' →' : 'View Dispatch →'
+    get('end-map').hidden = !next
     this.ending.showModal()
     this.ending.scrollTop = 0
   }
@@ -191,9 +165,11 @@ export class Panels {
     if (this.book.open) {
       if (choose && key === 'g') this.close(this.book)
     } else if (this.chart.open) {
-      const id = stations.find(n => String(n) === key)
-      if (id && choose) this.select(id)
+      if (key === 'arrowleft' || key === 'arrowright') e.preventDefault()
+      if (choose) this.routes.handle(key, id => this.select(id))
       if (choose && key === 'm') this.close(this.chart)
+    } else if (this.reader.open) {
+      if (choose && (key === '1' || key === '2')) this.prove(key === '2')
     } else if (this.board.open) {
       if (choose && (key === '1' || key === '2')) this.patch(key === '2')
     } else if (this.ending.open) {

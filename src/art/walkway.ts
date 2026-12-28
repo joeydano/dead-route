@@ -3,12 +3,17 @@ import { grate, stripes } from './deck.ts'
 import { dropWire, pipe } from './industry.ts'
 import { INK, Pixels, randomSequence } from './pixels.ts'
 
-type Room = 2 | 3 | 4 | 5
+type Room = keyof typeof colors
 const colors = {
   2: ['#203d52', '#29485d', '#60e6fa', '#31657c'],
   3: ['#253e40', '#283a3d', '#8be5ac', '#5e8279'],
   4: ['#332d49', '#3b354e', '#db99ff', '#765e8c'],
   5: ['#533841', '#49333c', '#ffc567', '#a66d54'],
+  6: ['#223e42', '#253c3f', '#71ffd3', '#467478'],
+  7: ['#49383a', '#3f343a', '#ffbb64', '#946b54'],
+  8: ['#252e4c', '#2a3458', '#a7afff', '#5a6da1'],
+  9: ['#253649', '#203344', '#6de4ff', '#5f809f'],
+  10: ['#46384b', '#503c4b', '#ffae88', '#a36b66'],
 } as const
 
 export function floor(p: Pixels, room: Room) {
@@ -16,18 +21,19 @@ export function floor(p: Pixels, room: Room) {
   const [primary, alternate, light] = colors[room]
   const rand = randomSequence(490 + room)
   p.rect(0, 0, WIDTH, HEIGHT, INK)
-  const w = room === 5 ? 74 : room === 3 ? 19 : 31
-  const h = room === 5 ? 10 : room === 4 ? 26 : 18
+  const boards = room === 5 || room === 7
+  const w = boards ? 74 : room === 3 ? 19 : room === 9 ? 26 : 31
+  const h = boards ? 10 : room === 4 || room === 9 ? 26 : 18
   // Fasteners and weathering are baked once from a station-specific seed.
   for (let y = layout.top - 4; y < 237; y += h) {
-    for (let x = room === 5 ? -rand(w) : 0; x < WIDTH; x += w) {
+    for (let x = boards ? -rand(w) : 0; x < WIDTH; x += w) {
       p.rect(x, y, w, h, '#101725')
       p.rect(x + 1, y + 1, w - 1, h - 1, rand(3) === 0 ? alternate : primary)
       p.rect(x + 1, y + 1, w - 2, 1, '#aacfd825')
       p.rect(x + 1, y + 2, 1, h - 3, '#afdef018')
       p.rect(x + 2, y + h - 2, w - 2, 2, '#04081738')
       for (let i = 0; i < 14; i++) {
-        p.rect(x + 1 + rand(w - 5), y + 2 + rand(h - 3), 1 + rand(room === 5 ? 12 : 3),
+        p.rect(x + 1 + rand(w - 5), y + 2 + rand(h - 3), 1 + rand(boards ? 12 : 3),
           1, rand(2) ? '#0a0b2128' : '#beebff10')
       }
       for (const u of [x + 3, x + w - 3]) {

@@ -1,0 +1,67 @@
+namespace game
+
+// This is a loading interlock with a trusted directory. No keys, plaintext
+// or cryptographic operations exist in the simulation.
+@derive(Copy, Eq, Show)
+priv enum Recipient { Empty, Clinic, Stores }
+
+@derive(Copy, Eq, Show)
+priv struct Pouch {
+    sealed_for: Recipient = .Empty
+    loaded: bool = false
+}
+
+priv fn pouch_ready(pouch: Pouch) -> bool {
+    pouch.sealed_for == .Clinic && pouch.loaded
+}
+
+priv fn load_pouch(mut pouch: Pouch) -> Reply {
+    if pouch.sealed_for == .Empty {
+        return reject("The tube is empty. Seal the clinic roster at the console first.")
+    }
+    if pouch.sealed_for != .Clinic {
+        return reject("Held at the tube. Stores could open this copy. Seal a fresh copy for the clinic.")
+    }
+    pouch.loaded = true
+    Reply { text: "Clinic pouch loaded. The carrier leaves when you cross the gate." }
+}
+
+priv fn pouch_status(pouch: Pouch) -> Reply {
+    let holder = match pouch.sealed_for {
+        .Empty => "No seal",
+        .Clinic => "iris · Clinic holds the matching private key",
+        .Stores => "reed · Stores holds the matching private key",
+    }
+    let stage = if pouch.loaded { "loaded · ready for departure" }
+                else { "empty" }
+    Reply { text: "Roster for Clinic\n  Seal  $holder\n  Tube  $stage" }
+}
+
+priv fn pouch_command(mut pouch: Pouch, words: [str]) -> Reply {
+    let n = words.len()
+    if n == 1 && words[0] == "help" {
+        return Reply { text: "keys list  ·  Show trusted public keys and their uses\npouch status  ·  Check the seal and loading tube\npouch seal <tag>  ·  Prepare a fresh encrypted copy\npouch reset  ·  Unload and discard the copy\nclear  ·  Clear the display\n\nPress E at the tube to load the sealed roster." }
+    }
+    if n < 2 { return unknown() }
+    if n == 2 && words[0] == "keys" && words[1] == "list" {
+        return Reply { text: "Station directory · trusted public keys\n  iris   Clinic    encrypt for recipient\n  reed   Stores    encrypt for recipient\n  bell   Relief    verify signatures\nPrivate keys stay with their owners." }
+    }
+    if words[0] != "pouch" { return unknown() }
+    if n == 2 && words[1] == "status" { return pouch_status(pouch) }
+    if n == 2 && words[1] == "reset" {
+        pouch = Pouch {}
+        return Reply { text: "Copy discarded. Tube empty." }
+    }
+    if n != 3 || words[1] != "seal" { return unknown() }
+    let recipient: Recipient = match words[2] {
+        "iris" => .Clinic,
+        "reed" => .Stores,
+        "bell" => { return reject("bell verifies Relief signatures. Choose an encryption key from keys list.") },
+        _ => { return reject("Unknown public key tag. Try keys list.") },
+    }
+    pouch = Pouch { sealed_for: recipient }
+    if recipient == .Stores {
+        return Reply { text: "Local copy sealed for Stores. The clinic cannot open it.\nTube empty. Choose the clinic's public encryption key." }
+    }
+    Reply { text: "Sealed for Clinic using iris. Load it at the tube with E." }
+}

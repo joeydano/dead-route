@@ -1,0 +1,260 @@
+namespace game
+
+test "loading the clinic pouch requires its recipient key, not the signing key" {
+    let state = visit_room(6)
+    let start = state
+    assert equipment(mut state, 6).kind == .Rejected
+    assert submit(mut state, "pouch seal bell").kind == .Rejected
+    assert submit(mut state, "keys list").text.contains("iris")
+    assert submit(mut state, "pouch status").text.contains("empty")
+    assert state == start
+    let _ = submit(mut state, "pouch seal reed")
+    assert !state.unlocked
+    let stores = state
+    assert equipment(mut state, 6).kind == .Rejected
+    assert state == stores
+    let _ = submit(mut state, " pouch  seal\tiris ")
+    assert !state.unlocked
+    assert equipment(mut state, 6).kind == .Line
+    assert state.unlocked
+    assert submit(mut state, "pouch seal iris extra").kind == .Rejected
+    assert submit(mut state, "pouch seal bell").kind == .Rejected
+    assert state.unlocked
+    let _ = submit(mut state, "pouch seal reed")
+    assert !state.unlocked && !state.pouch.loaded
+    let _ = submit(mut state, "pouch reset")
+    assert state == start
+}
+
+test "verify the exact order, signing authority and issue number independently" {
+    let state = visit_room(7)
+    let start = state
+    assert submit(mut state, "order status").text.contains("unchecked")
+    assert submit(mut state, "order verify bell").kind == .Rejected
+    assert state == start
+    let _ = submit(mut state, "order load b")
+    assert submit(mut state, "order verify bell").text.contains("earlier")
+    assert state.order.verified && !state.unlocked
+    let _ = submit(mut state, "order load c")
+    assert !state.order.verified
+    assert submit(mut state, "order verify bell").kind == .Rejected
+    assert submit(mut state, "order verify kiln").text.contains("Stores")
+    assert state.order.verified && !state.unlocked
+    let _ = submit(mut state, "order load d")
+    assert !state.unlocked && !state.order.verified
+    assert submit(mut state, "order verify kiln").kind == .Rejected
+    let _ = submit(mut state, "order verify bell")
+    assert state.unlocked
+    let done = state
+    for bad in ["order load", "order verify bell x", "order verify fake", "order load e", "order load d;"] {
+        assert submit(mut state, bad).kind == .Rejected
+        assert state == done
+    }
+    let _ = submit(mut state, "order load a")
+    assert state == start
+}
+
+test "an SSH session needs an independent host reference and the authorized user key" {
+    let state = visit_room(8)
+    let start = state
+    assert submit(mut state, "link status").text.contains("tern-72")
+    assert submit(mut state, "link host tern-72").kind == .Rejected
+    assert submit(mut state, "link open").kind == .Rejected
+    assert state == start
+    let _ = submit(mut state, "link use west")
+    let _ = equipment(mut state, 7)
+    assert submit(mut state, "link host tern-27").kind == .Rejected
+    assert !state.link.trusted
+    let _ = submit(mut state, "link host tern-72")
+    assert state.link.trusted && !state.unlocked
+    assert submit(mut state, "link open").kind == .Rejected
+    let _ = submit(mut state, "link use dawn")
+    assert !state.unlocked
+    let _ = submit(mut state, "link open")
+    assert state.unlocked
+    let done = state
+    assert submit(mut state, "link use dawn extra").kind == .Rejected
+    assert submit(mut state, "link host other").kind == .Rejected
+    assert state == done
+    let _ = submit(mut state, "link close")
+    assert !state.unlocked && state.link.trusted
+    let _ = submit(mut state, "link open")
+    assert state == done
+    let _ = submit(mut state, "link use west")
+    assert !state.unlocked && !state.link.connected
+}
+
+test "TLS checks path to the configured anchor, DNS identity, date and purpose" {
+    let state = visit_room(9)
+    assert submit(mut state, "cert check").text.contains("expired")
+    assert cert_lamps(state.tls) == 5
+    let _ = submit(mut state, "cert chain bay")
+    assert !state.unlocked && cert_lamps(state.tls) == 13
+    let _ = submit(mut state, "cert leaf c14")
+    assert cert_lamps(state.tls) == 14
+    assert !state.unlocked && submit(mut state, "cert check").text.contains("ferry.harbor.test")
+    let _ = submit(mut state, "cert leaf c18")
+    assert !state.unlocked && submit(mut state, "cert check").text.contains("not yet valid")
+    let _ = submit(mut state, "cert leaf c16")
+    assert cert_lamps(state.tls) == 11
+    assert !state.unlocked && submit(mut state, "cert check").text.contains("client only")
+    let _ = submit(mut state, "cert leaf c17")
+    let _ = submit(mut state, "cert chain lab")
+    assert cert_lamps(state.tls) == 7
+    assert !state.unlocked && submit(mut state, "cert check").text.contains("Lab Root")
+    let _ = submit(mut state, "cert leaf c15")
+    assert !state.unlocked
+    let _ = submit(mut state, "cert chain bay")
+    assert state.unlocked
+    let done = state
+    for flag in ["cert leaf c15 x", "cert chain root", "cert check all", "cert leaf 2", "cert chain"] {
+        assert submit(mut state, flag).kind == .Rejected
+        assert state == done
+    }
+    let _ = submit(mut state, "cert chain none")
+    assert !state.unlocked
+    let _ = submit(mut state, "cert chain bay")
+    assert state == done
+}
+
+test "different factors establish a session, a separate permit authorizes the crate" {
+    let state = visit_room(10)
+    let start = state
+    assert submit(mut state, "shift request pickup").kind == .Rejected
+    assert state == start
+    let _ = equipment(mut state, 8)
+    assert !state.unlocked
+    assert submit(mut state, "shift status").text.contains("possession")
+    assert submit(mut state, "shift request pickup").kind == .Rejected
+    let _ = equipment(mut state, 9)
+    assert !state.unlocked && state.shift.proof == .Phrase
+    let signed_in = state
+    assert submit(mut state, "shift request fleet").kind == .Rejected
+    assert submit(mut state, "shift request pickup now").kind == .Rejected
+    assert state == signed_in
+    let _ = submit(mut state, "shift request pickup")
+    assert state.unlocked
+    let _ = equipment(mut state, 8)
+    assert !state.unlocked && !state.shift.permit
+    let _ = equipment(mut state, 9)
+    assert state == signed_in
+    let _ = submit(mut state, "shift request pickup")
+    let _ = submit(mut state, "shift end")
+    assert state == start
+}
+
+test "TLS date boundaries are inclusive and only one leaf and issuer pair passes" {
+    let dates = Certificate { tag: "short", from_day: 7, last_day: 16 }
+    assert validity(dates, 6) == .Early
+    assert validity(dates, 7) == .Current
+    assert validity(dates, 16) == .Current
+    assert validity(dates, 17) == .Expired
+    for leaf in ["c12", "c14", "c15", "c16", "c17", "c18"] {
+        for chain in ["none", "bay", "lab"] {
+            let first = visit_room(9)
+            let second = first
+            assert submit(mut first, "cert leaf $leaf").kind == .Line
+            assert submit(mut first, "cert chain $chain").kind == .Line
+            assert submit(mut second, "cert chain $chain").kind == .Line
+            assert submit(mut second, "cert leaf $leaf").kind == .Line
+            assert first == second
+            assert first.unlocked == (leaf == "c15" && chain == "bay")
+        }
+    }
+}
+
+test "Signal House can run independently and replay preserves dispatch service records" {
+    let state = initial(station())
+    let rooms: [u8; 5] = [10, 6, 9, 8, 7]
+    for room in rooms {
+        let _ = equipment(mut state, 10 + room.to_u32())
+        let before = state
+        assert state.room == room && !state.completed && !state.unlocked
+        assert equipment(mut state, 2).kind != .Won
+        assert submit(mut state, "help").text.len() > 0
+        assert submit(mut state, "clear").kind == .Clear
+        assert state == before
+        match room {
+            6 => {
+                let _ = submit(mut state, "pouch seal iris")
+                let _ = equipment(mut state, 6)
+            },
+            7 => {
+                let _ = submit(mut state, "order load d")
+                let _ = submit(mut state, "order verify bell")
+            },
+            8 => {
+                let _ = submit(mut state, "link use dawn")
+                let _ = equipment(mut state, 7)
+                let _ = submit(mut state, "link host tern-72")
+                let _ = submit(mut state, "link open")
+            },
+            9 => {
+                let _ = submit(mut state, "cert leaf c15")
+                let _ = submit(mut state, "cert chain bay")
+            },
+            _ => {
+                let _ = equipment(mut state, 9)
+                let _ = submit(mut state, "shift request pickup")
+            },
+        }
+        assert state.unlocked && !state.completed && state.cleared == before.cleared
+        assert equipment(mut state, 2).kind == .Won
+        let done = state
+        assert state.completed && state.cleared == (before.cleared | circuit(state.room))
+        assert equipment(mut state, 2).kind != .Won
+        let _ = submit(mut state, "shift end")
+        assert state == done
+        let _ = equipment(mut state, 10 + room.to_u32())
+        assert state == State { cleared: done.cleared, ..before }
+    }
+    assert state.cleared == 992 && power(state.cleared) == 2
+    let _ = equipment(mut state, 11)
+    let _ = submit(mut state, "ip route replace default via 192.168.10.1")
+    assert power(state.cleared) == 2
+    let _ = equipment(mut state, 2)
+    assert power(state.cleared) == 10
+    let _ = equipment(mut state, 0)
+    assert state == initial(station())
+}
+
+test "generated Signal House actions preserve authorization and crossing invariants" (seed: u64) {
+    let tape = std.tape.fresh(seed)
+    let state = visit_room(6 + tape.pick(5).to_u8())
+    for _ in 0..48 {
+        let before = state
+        let inputs = match state.room {
+            6 => ["pouch seal iris", "pouch seal reed", "pouch reset", "pouch status", "pouch seal bell"],
+            7 => ["order load b", "order load c", "order load d", "order verify kiln", "order verify bell"],
+            8 => ["link host tern-72", "link use west", "link use dawn", "link open", "link close"],
+            9 => ["cert leaf c15", "cert leaf c17", "cert chain lab", "cert chain bay", "cert check"],
+            _ => ["shift status", "shift end", "shift request pickup", "shift request fleet", "shift scopes"],
+        }
+        let action = tape.pick(16)
+        let reply = match action {
+            0 => equipment(mut state, 16 + tape.pick(5).to_u32()),
+            1 => equipment(mut state, 2),
+            2 => equipment(mut state, 3 + tape.pick(7).to_u32()),
+            3 => submit(mut state, tape.ascii(280)),
+            4 => submit(mut state, "clear"),
+            5 | 6 | 7 => equipment(mut state, match state.room {
+                6 => 6, 8 => 7, 10 => 8 + tape.pick(2).to_u32(), _ => 2,
+            }),
+            _ => submit(mut state, inputs[tape.pick(inputs.len())]),
+        }
+        let expected = match state.room {
+            6 => state.pouch.sealed_for == .Clinic && state.pouch.loaded,
+            7 => state.order.verified && state.order.reel == 4,
+            8 => state.link.connected && state.link.slip && state.link.trusted && state.link.identity == .Dawn,
+            9 => state.tls.leaf == 3 && state.tls.intermediate == .Bay,
+            10 => state.shift.proof == .Phrase && state.shift.permit,
+            _ => false,
+        }
+        assert state.unlocked == expected
+        assert !state.completed || state.unlocked
+        assert (reply.kind == .Won) == (state.completed && !before.completed)
+        if reply.kind is .Rejected | .Clear { assert state == before }
+        if reply.kind != .Won { assert state.cleared == before.cleared }
+        else { assert state.cleared == (before.cleared | circuit(state.room)) }
+    }
+}

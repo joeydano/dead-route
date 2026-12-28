@@ -1,7 +1,7 @@
 import { Scratch, type bindBlood } from './wasm.ts'
 
 export const COMMAND_BYTES = 256
-const HEADER = 16
+const HEADER = 33
 const FRAME_SIZE = 1024
 // One extra byte permits Blood to reject oversized submissions without
 // executing a truncated prefix. Keep the response aligned to 16 bytes.
@@ -10,15 +10,22 @@ const results = ['line', 'rejected', 'clear', 'unreachable', 'won'] as const
 
 const units = ['stopped', 'failed', 'running'] as const
 const trials = ['untested', 'failed', 'passed'] as const
-const equipment = { auxiliary: 3, sensor: 4, test: 5 } as const
+const recipients = ['empty', 'clinic', 'stores'] as const
+const identities = ['none', 'west', 'dawn'] as const
+const issuers = ['none', 'bay', 'lab'] as const
+const proofs = ['none', 'fob', 'phrase'] as const
+const equipment = { auxiliary: 3, sensor: 4, test: 5, load: 6, radio: 7, fob: 8, phrase: 9 } as const
 
-export const stations = [1, 2, 3, 4, 5] as const
+export const harborRooms = [1, 2, 3, 4, 5] as const
+export const signalRooms = [6, 7, 8, 9, 10] as const
+export const stations = [...harborRooms, ...signalRooms] as const
 export type Station = typeof stations[number]
 export type Equipment = keyof typeof equipment
 
 export type Snapshot = Readonly<{
   room: Station
   cleared: number
+  grid: number
   gatewayHost: number
   tideHost: number
   sensor: boolean
@@ -30,6 +37,19 @@ export type Snapshot = Readonly<{
   live: number
   staged: number
   trial: typeof trials[number]
+  sealedFor: typeof recipients[number]
+  loaded: boolean
+  reel: number
+  verified: boolean
+  slip: boolean
+  trusted: boolean
+  identity: typeof identities[number]
+  connected: boolean
+  leaf: number
+  intermediate: typeof issuers[number]
+  proof: typeof proofs[number]
+  permit: boolean
+  certLamps: number
   unlocked: boolean
   completed: boolean
   kind: typeof results[number]
@@ -71,14 +91,20 @@ export class Simulation {
     const room = stations.find(id => id === frame[4])
     const unit = units[frame[8]!]
     const trial = trials[frame[15]!]
-    if (!kind || !room || !unit || !trial) throw Error('Unknown simulation response')
+    const sealedFor = recipients[frame[20]!]
+    const identity = identities[frame[26]!]
+    const intermediate = issuers[frame[29]!]
+    const proof = proofs[frame[30]!]
+    if (!kind || !room || !unit || !trial || !sealedFor || !identity || !intermediate || !proof) {
+      throw Error('Unknown simulation response')
+    }
     this.current = {
       gatewayHost: frame[0]!,
       unlocked: frame[1] === 1,
       completed: frame[2] === 1,
       kind,
       room,
-      cleared: frame[5]!,
+      grid: frame[5]!,
       tideHost: frame[6]!,
       sensor: frame[7] === 1,
       unit,
@@ -89,6 +115,20 @@ export class Simulation {
       live: frame[13]!,
       staged: frame[14]!,
       trial,
+      cleared: new DataView(frame.buffer, frame.byteOffset, HEADER).getUint32(16, true),
+      sealedFor,
+      loaded: frame[21] === 1,
+      reel: frame[22]!,
+      verified: frame[23] === 1,
+      slip: frame[24] === 1,
+      trusted: frame[25] === 1,
+      identity,
+      connected: frame[27] === 1,
+      leaf: frame[28]!,
+      intermediate,
+      proof,
+      permit: frame[31] === 1,
+      certLamps: frame[32]!,
       text: this.decoder.decode(frame.subarray(HEADER)),
     }
     return this.current

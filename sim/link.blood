@@ -1,0 +1,78 @@
+namespace game
+
+// The tokens are fictional names for whole fingerprints and local agent
+// identities. This terminal has no network or credential input.
+@derive(Copy, Eq, Show)
+priv enum Identity { None, West, Dawn }
+
+@derive(Copy, Eq, Show)
+priv struct Link {
+    slip: bool = false
+    trusted: bool = false
+    identity: Identity = .None
+    connected: bool = false
+}
+
+priv const OFFER: str = "tern-72"
+priv const REGISTER: str = "tern-72"
+
+priv fn radio_slip(mut link: Link) -> Reply {
+    link.slip = true
+    Reply { text: "Trusted line · mast.harbor.test · host fingerprint $REGISTER. Slip filed at the console." }
+}
+
+priv fn link_ready(link: Link) -> bool {
+    link.connected && link.trusted && link.slip && link.identity == .Dawn
+}
+
+priv fn link_status(link: Link) -> Reply {
+    let slip = if link.slip { REGISTER } else { "collect at the radio" }
+    let trust = if link.trusted { "verified" } else { "unconfirmed" }
+    let agent = match link.identity { .None => "none", .West => "west", .Dawn => "dawn" }
+    let session = if link.connected { "open" } else { "closed" }
+    Reply { text: "SSH · mast.harbor.test · $session\n  Offered host fingerprint    $OFFER\n  Trusted radio slip          $slip\n  Host key                    $trust\n  Keeper's local identity     $agent" }
+}
+
+priv fn link_command(mut link: Link, words: [str]) -> Reply {
+    let n = words.len()
+    if n == 1 && words[0] == "help" {
+        return Reply { text: "link status  ·  Compare host fingerprints\nlink keys  ·  Read the keeper's account record\nlink host <tag>  ·  Confirm the matching radio slip\nlink use <tag>  ·  Choose a local identity, close session\nlink open  ·  Request the simulated SSH session\nlink close  ·  End this session\nclear  ·  Clear the display\n\nPress E at the radio for the trusted host fingerprint." }
+    }
+    if n < 2 || words[0] != "link" { return unknown() }
+    if n == 2 && words[1] == "status" { return link_status(link) }
+    if n == 2 && words[1] == "keys" {
+        return Reply { text: "Account      keeper\nAuthorized   dawn · registered public key\nLocal agent  west · courier identity\n             dawn · keeper identity\nPrivate keys stay in the agent." }
+    }
+    if n == 3 && words[1] == "host" {
+        if !link.slip {
+            return reject("Collect the independent host record at the radio first.")
+        }
+        if words[2] != REGISTER || words[2] != OFFER {
+            return reject("No match. Stop and compare both fingerprints in link status.")
+        }
+        link.trusted = true
+        return Reply { text: "Host key matches the radio record. Check link keys\nfor the separate user identity." }
+    }
+    if n == 3 && words[1] == "use" {
+        let id: Identity = match words[2] {
+            "west" => .West, "dawn" => .Dawn,
+            _ => { return reject("Choose a local identity tag from link keys.") },
+        }
+        link.identity = id
+        link.connected = false
+        return link_status(link)
+    }
+    if n == 2 && words[1] == "close" {
+        link.connected = false
+        return Reply { text: "Session closed. Host record kept for this visit." }
+    }
+    if n != 2 || words[1] != "open" { return unknown() }
+    if !link.trusted || !link.slip {
+        return reject("Host unconfirmed. Compare the offer with the trusted\nradio slip before opening a session.")
+    }
+    if link.identity != .Dawn {
+        return reject("Host verified. Select the identity authorized for keeper.\nCheck link keys.")
+    }
+    link.connected = true
+    Reply { text: "SSH open · host verified. The local agent signed for\nkeeper and the server verified the proof. Mast online." }
+}

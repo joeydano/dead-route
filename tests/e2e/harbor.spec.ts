@@ -1,48 +1,14 @@
-import { expect, test, type Page } from '@playwright/test'
-import { approachConsole, boot, capture, closeTerminal, firstFrame, position, submit, walk } from './player.ts'
-
-async function select(page: Page, room: number) {
-  await page.keyboard.press('m')
-  await expect(page.locator('#chart')).toBeVisible()
-  await page.keyboard.press(String(room))
-  await page.clock.runFor(64)
-  await expect(page.locator('#chart')).toBeHidden()
-  await expect(page.locator('#stop-number')).toHaveText('0' + room)
-  await expect(page.locator('#room')).toBeFocused()
-}
-
-async function interact(page: Page, text: string) {
-  await expect(page.locator('#prompt')).toHaveText('E ' + text)
-  await page.keyboard.press('e')
-}
-
-async function consoleAt(page: Page, subject: string) {
-  await interact(page, 'Use console')
-  await expect(page.locator('#terminal')).toBeInViewport({ ratio: 1 })
-  await expect(page.locator('#device')).toHaveText(subject)
-  await expect(page.locator('#command')).toBeFocused()
-}
-
-async function next(page: Page, title: string, station: number) {
-  await expect(page.locator('#end-title')).toHaveText(title)
-  await expect(page.locator('#ending')).toBeInViewport({ ratio: 1 })
-  await expect(page.locator('#further a')).toHaveAttribute('target', '_blank')
-  await expect(page.locator('#next')).toBeFocused()
-  await page.keyboard.press('Enter')
-  await page.clock.runFor(64)
-  await expect(page.locator('#stop-number')).toHaveText('0' + station)
-  await expect(page.locator('#room')).toBeFocused()
-  await expect(page.locator('#ending')).toBeHidden()
-  await expect(page.locator('#station')).not.toHaveClass(/online/)
-}
+import { expect, test } from '@playwright/test'
+import { approachConsole, boot, capture, closeTerminal, consoleAt, firstFrame, interact, next, position, select, submit, walk } from './player.ts'
+import { crossSignalHouse } from './signal.ts'
 
 const tideRepair = 'zone set tide.harbor.test A 192.168.30.42'
 const pumpRepair = 'systemctl enable --now pump-watch'
 const reader = 'access grant sorter reader'
 const revoke = 'access revoke sorter editor'
 
-test('smoke • the harbor run from the first repair to the final beacon', async ({ page }) => {
-  test.setTimeout(90_000)
+test('smoke • both shores from the relay to Dispatch and the clinic tram', async ({ page }) => {
+  test.setTimeout(150_000)
   const errors: string[] = []
   const external: string[] = []
   page.on('pageerror', error => errors.push(error.message))
@@ -152,8 +118,23 @@ test('smoke • the harbor run from the first repair to the final beacon', async
   await expect(page.locator('#progress')).toHaveText('5 / 5 stations clear')
   await expect(page.locator('#stops button[aria-label*="cleared"]')).toHaveCount(5)
   await page.keyboard.press('Escape')
+  await next(page, 'Beacon online', 6)
+  await crossSignalHouse(page)
+  await expect(page.locator('#radio')).toContainText('Dispatch online')
+  await expect(page.locator('#station-count')).toBeHidden()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#progress')).toHaveText('5 / 5 shared services online')
+  await expect(page.locator('#station-count')).toHaveText('10 / 10 restored')
+  await expect(page.locator('#services .lit:disabled')).toHaveCount(5)
+  await expect(page.locator('#pins .lit')).toHaveCount(10)
+  await expect(page.locator('#hub')).toHaveClass(/lit/)
+  await expect(page.locator('#delivery')).toBeVisible()
+  await page.keyboard.press('Escape')
   await page.keyboard.press('r')
   await page.clock.runFor(64)
+  await expect(page.locator('#stop-number')).toHaveText('10')
+  await expect(page.locator('footer .signal')).toHaveText('NO PERMIT')
+  await select(page, 5)
   await expect(page.locator('#stop-number')).toHaveText('05')
   await expect(page.locator('footer .signal')).toHaveText('DARK')
   await page.reload()
@@ -195,7 +176,7 @@ test('field guide works offline, protects a draft and fills only an empty prompt
   await page.keyboard.type('gme')
   await expect(input).toHaveValue('gme')
   await closeTerminal(page)
-  for (let id = 2; id <= 5; id++) {
+  for (let id = 2; id <= 10; id++) {
     await select(page, id)
     await page.keyboard.press('g')
     await expect(book).toBeInViewport({ ratio: 1 })
@@ -290,7 +271,7 @@ test('each location is distinct, stable under reduced motion and resettable with
   await boot(page)
   const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const rooms: Buffer[] = []
-  for (const id of [1, 2, 3, 4, 5]) {
+  for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
     if (id !== 1) await select(page, id)
     await expect(page.locator('#notice')).toBeHidden()
     await expect(page.locator('#objective')).toBeInViewport({ ratio: 1 })

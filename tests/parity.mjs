@@ -44,9 +44,27 @@ const campaign = [
   'release promote r14', 'release list', 'release rollback', cross, 'release stage r14', 5,
   'release promote r14', cross, cross, 'release rollback',
 ]
-inputs.push(...campaign, reset, ...campaign)
-for (let id = 11; id <= 15; id++) {
-  inputs.push(id, 'clear', ' '.repeat(257), '💡'.repeat(65), 'help extra', '<i>x</i>', '', 3, 4, 5)
+const signalHouse = [
+  16, cross, 'help', 'keys list', 'pouch status', 6, 'pouch seal reed', 6, 'pouch seal bell',
+  'pouch seal iris', cross, 6, 'pouch status', 'pouch reset', cross, 'pouch seal iris'.padEnd(257),
+  'pouch seal iris'.padEnd(256), 6, cross, cross,
+  17, 'help', 'order status', 'order list', 'order verify bell', 'order load b', 'order verify bell', cross,
+  'order load c', 'order verify kiln', cross, 'order load d', 'order verify kiln', 'order verify bell',
+  'order load a', cross, 'order load d', 'order verify bell', cross,
+  18, 'help', 'link status', 'link keys', 'link host tern-72', 'link use west', 7, 'link status',
+  'link host tern-27', 'link host tern-72', 'link open', cross, 'link use dawn', 'link open',
+  'link status', 'link close', cross, 'link open', 'link use west', cross, 'link use dawn', 'link open', cross,
+  19, 'help', 'cert list', 'cert check', 'cert chain bay', 'cert leaf c14', 'cert leaf c18',
+  'cert leaf c16', 'cert leaf c17', 'cert chain lab', cross, 'cert leaf c15', 'cert chain bay',
+  'cert check', 'cert chain none', cross, 'cert chain bay', cross,
+  20, 'help', 'shift status', 'shift scopes', 'shift request pickup', 8, 'shift status', cross,
+  9, 'shift status', 'shift request fleet', 'shift request pickup', 'shift end', cross, 9,
+  'shift request pickup', 8, cross, 9, 'shift request pickup', cross, cross, 'shift end',
+]
+// Run both orders so intermediate rewards are independent of the itinerary.
+inputs.push(...campaign, ...signalHouse, reset, ...signalHouse, ...campaign)
+for (let id = 11; id <= 20; id++) {
+  inputs.push(id, 'clear', ' '.repeat(257), '💡'.repeat(65), 'help extra', '<i>x</i>', '', 3, 4, 5, 6, 7, 8, 9)
 }
 inputs.push(reset)
 
@@ -78,22 +96,35 @@ for (const [index, item] of inputs.entries()) {
   offset += 2 + size
   const actual = typeof item === 'string' ? sim.submit(item)
     : item === reset ? sim.reset() : item === cross ? sim.cross()
-    : item >= 11 ? sim.visit(item - 10) : sim.use(['auxiliary', 'sensor', 'test'][item - 3])
+    : item >= 11 ? sim.visit(item - 10) : sim.use(['auxiliary', 'sensor', 'test', 'load', 'radio', 'fob', 'phrase'][item - 3])
+  const cleared = Buffer.alloc(4)
+  cleared.writeUInt32LE(actual.cleared)
   const encoded = Buffer.concat([
     Buffer.from([actual.gatewayHost, Number(actual.unlocked), Number(actual.completed), kinds.indexOf(actual.kind)]),
-    Buffer.from([actual.room, actual.cleared, actual.tideHost, Number(actual.sensor),
+    Buffer.from([actual.room, actual.grid, actual.tideHost, Number(actual.sensor),
       ['stopped', 'failed', 'running'].indexOf(actual.unit), Number(actual.enabled),
       Number(actual.editor), Number(actual.reader), Number(actual.stock), actual.live, actual.staged,
       ['untested', 'failed', 'passed'].indexOf(actual.trial)]),
+    cleared,
+    Buffer.from([['empty', 'clinic', 'stores'].indexOf(actual.sealedFor), Number(actual.loaded),
+      actual.reel, Number(actual.verified), Number(actual.slip), Number(actual.trusted),
+      ['none', 'west', 'dawn'].indexOf(actual.identity), Number(actual.connected),
+      actual.leaf, ['none', 'bay', 'lab'].indexOf(actual.intermediate),
+      ['none', 'fob', 'phrase'].indexOf(actual.proof), Number(actual.permit), actual.certLamps]),
     Buffer.from(actual.text),
   ])
   if (!frame.equals(encoded)) {
-    console.error({ index, item, prior, native: [frame.subarray(0, 16), frame.toString('utf8', 16)], wasm: actual })
+    console.error({ index, item, prior, native: [frame.subarray(0, 33), frame.toString('utf8', 33)], wasm: actual })
     throw Error('Frame mismatch')
   }
   if (actual.kind === 'won') {
     wins++
-    if (actual.room === 5) assert.equal(actual.cleared, 31)
+    if (actual.room === 5) assert.equal(actual.cleared & 31, 31)
+    if (actual.room === 10) assert.equal(actual.cleared & 992, 992)
+    if (wins === 12 || wins === 22) {
+      assert.equal(actual.cleared, 1023)
+      assert.equal(actual.grid, 255)
+    }
   }
   if (actual.kind === 'rejected') {
     for (const key of Object.keys(actual)) {
@@ -102,12 +133,13 @@ for (const [index, item] of inputs.entries()) {
   }
 }
 assert.equal(offset, native.length)
-assert.equal(wins, 12)
+assert.equal(wins, 22)
 const pages = runtime.memory.buffer.byteLength
 for (let i = 0; i < 10_000; i++) {
-  if (i % 100 === 0) sim.visit((i / 100) % 5 + 1)
+  if (i % 100 === 0) sim.visit((i / 100) % 10 + 1)
   sim.submit(i % 2 ? 'help' : ['ip route', 'feed status', 'systemctl status pump-watch',
-    'access check sorter', 'release list'][sim.snapshot.room - 1])
+    'access check sorter', 'release list', 'pouch status', 'order list', 'link status', 'cert list',
+    'shift status'][sim.snapshot.room - 1])
 }
 assert.equal(runtime.memory.buffer.byteLength, pages, 'Unexpected memory growth after warm-up')
 sim.dispose()

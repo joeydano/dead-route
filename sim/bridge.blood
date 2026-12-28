@@ -1,6 +1,6 @@
 namespace game
 
-priv const HEADER: u64 = 16
+priv const HEADER: u64 = 33
 priv const MAX_COMMAND: u64 = 256
 
 priv fn flag(value: bool) -> u8 { if value { 1 } else { 0 } }
@@ -12,6 +12,11 @@ priv fn ready(net: Station, state: State) -> bool {
         3 => pumps_ready(state.pumps),
         4 => audit(state.roles),
         5 => beam_ready(state.beacon),
+        6 => pouch_ready(state.pouch),
+        7 => order_ready(state.order),
+        8 => link_ready(state.link),
+        9 => tls_ready(state.tls),
+        10 => shift_ready(state.shift),
         _ => false,
     }
 }
@@ -21,6 +26,11 @@ priv fn interact(net: Station, mut state: State, action: u32, input: [u8]) -> Re
         return patch(mut state.pumps, action == 4)
     }
     if state.room == 5 && action == 5 { return try_lens(mut state.beacon) }
+    if state.room == 6 && action == 6 { return load_pouch(mut state.pouch) }
+    if state.room == 8 && action == 7 { return radio_slip(mut state.link) }
+    if state.room == 10 && (action == 8 || action == 9) {
+        return read_badge(mut state.shift, action == 9)
+    }
     if action != 1 { return reject("Invalid action.") }
     if input.len() > MAX_COMMAND {
         return reject("Command exceeds 256 UTF-8 bytes. Shorten it and try again.")
@@ -38,7 +48,7 @@ priv fn act(net: Station, mut state: State, action: u32, input: [u8]) -> Reply
         state = initial(net)
         return Reply {}
     }
-    if action >= 11 && action <= 15 {
+    if action >= 11 && action <= 20 {
         let cleared = state.cleared
         state = initial(net)
         state.room = (action - 10).to_u8()
@@ -50,7 +60,7 @@ priv fn act(net: Station, mut state: State, action: u32, input: [u8]) -> Reply
     if action == 2 {
         if state.unlocked && ready(net, state) {
             state.completed = true
-            state.cleared = state.cleared | (1 << (state.room - 1))
+            state.cleared = state.cleared | circuit(state.room)
             return Reply { kind: .Won }
         }
         return Reply {}
@@ -72,7 +82,8 @@ pub fn step(action: u32, input: [u8], mut frame: [u8]) -> u32
         unlocked: frame[1] == 1,
         completed: frame[2] == 1,
         room: frame[4],
-        cleared: frame[5],
+        cleared: frame[16].to_u32() | (frame[17].to_u32() << 8) |
+            (frame[18].to_u32() << 16) | (frame[19].to_u32() << 24),
         tide: Tide { host: frame[6] },
         pumps: Pumps {
             sensor: frame[7] == 1,
@@ -85,6 +96,25 @@ pub fn step(action: u32, input: [u8], mut frame: [u8]) -> u32
             staged: frame[14],
             trial: match frame[15] { 1 => .Failed, 2 => .Passed, _ => .Pending },
         },
+        pouch: Pouch {
+            sealed_for: match frame[20] { 1 => .Clinic, 2 => .Stores, _ => .Empty },
+            loaded: frame[21] == 1,
+        },
+        order: Order { reel: frame[22], verified: frame[23] == 1 },
+        link: Link {
+            slip: frame[24] == 1,
+            trusted: frame[25] == 1,
+            identity: match frame[26] { 1 => .West, 2 => .Dawn, _ => .None },
+            connected: frame[27] == 1,
+        },
+        tls: Tls {
+            leaf: frame[28],
+            intermediate: match frame[29] { 1 => .Bay, 2 => .Lab, _ => .Missing },
+        },
+        shift: Shift {
+            proof: match frame[30] { 1 => .Fob, 2 => .Phrase, _ => .None },
+            permit: frame[31] == 1,
+        },
     }
     let reply = act(net, mut state, action, input)
     let size = HEADER + reply.text.len()
@@ -96,7 +126,7 @@ pub fn step(action: u32, input: [u8], mut frame: [u8]) -> u32
         .Line => 0, .Rejected => 1, .Clear => 2, .Unreachable => 3, .Won => 4,
     }
     frame[4] = state.room
-    frame[5] = state.cleared
+    frame[5] = power(state.cleared)
     frame[6] = state.tide.host
     frame[7] = flag(state.pumps.sensor)
     frame[8] = match state.pumps.unit { .Stopped => 0, .Failed => 1, .Running => 2 }
@@ -107,6 +137,20 @@ pub fn step(action: u32, input: [u8], mut frame: [u8]) -> u32
     frame[13] = state.beacon.live
     frame[14] = state.beacon.staged
     frame[15] = match state.beacon.trial { .Pending => 0, .Failed => 1, .Passed => 2 }
+    for i in 0..4 { frame[16 + i] = ((state.cleared >> (8 * i.to_u32())) & 255).to_u8() }
+    frame[20] = match state.pouch.sealed_for { .Empty => 0, .Clinic => 1, .Stores => 2 }
+    frame[21] = flag(state.pouch.loaded)
+    frame[22] = state.order.reel
+    frame[23] = flag(state.order.verified)
+    frame[24] = flag(state.link.slip)
+    frame[25] = flag(state.link.trusted)
+    frame[26] = match state.link.identity { .None => 0, .West => 1, .Dawn => 2 }
+    frame[27] = flag(state.link.connected)
+    frame[28] = state.tls.leaf
+    frame[29] = match state.tls.intermediate { .Missing => 0, .Bay => 1, .Lab => 2 }
+    frame[30] = match state.shift.proof { .None => 0, .Fob => 1, .Phrase => 2 }
+    frame[31] = flag(state.shift.permit)
+    frame[32] = cert_lamps(state.tls)
     for i in 0..reply.text.len() { frame[HEADER + i] = std.text.byte(reply.text, i) }
     size.to_u32()
 }

@@ -1,0 +1,70 @@
+namespace game
+
+@derive(Copy, Eq, Show)
+priv struct Order {
+    reel: u8 = 1
+    verified: bool = false
+}
+
+// Four fixed observations from the station's signature verifier. Even a
+// valid signature must be from the right authority on the requested issue.
+priv struct Slip {
+    name: str
+    issue: u8 = 17
+    key: str = "bell"
+    intact: bool = true
+}
+
+priv fn slip(reel: u8) -> Slip {
+    match reel {
+        2 => Slip { name: "B", issue: 16 },
+        3 => Slip { name: "C", key: "kiln" },
+        4 => Slip { name: "D" },
+        _ => Slip { name: "A", intact: false },
+    }
+}
+
+priv fn order_ready(order: Order) -> bool {
+    let copy = slip(order.reel)
+    order.verified && copy.intact && copy.key == "bell" && copy.issue == 17
+}
+
+priv fn order_status(order: Order) -> Reply {
+    let copy = slip(order.reel)
+    let status = if !order.verified { "Signature unchecked. Verify with a trusted public key." }
+                 else if copy.key != "bell" { "Valid Stores signature. Only Relief can issue this order." }
+                 else if copy.issue != 17 { "Valid Relief signature on an earlier issue. Need 17." }
+                 else { "Valid Relief signature. Issue 17 cleared." }
+    Reply { text: "Reel ${copy.name} · issue ${copy.issue}\n$status" }
+}
+
+priv fn order_command(mut order: Order, words: [str]) -> Reply {
+    let n = words.len()
+    if n == 1 && words[0] == "help" {
+        return Reply { text: "order list  ·  Read labels and trusted key tags\norder status  ·  Check the loaded reel\norder load <a|b|c|d>  ·  Load a reel for a fresh check\norder verify <tag>  ·  Verify this copy's signature\nclear  ·  Clear the display\n\nOnly Relief issue 17 can release the cargo." }
+    }
+    if n < 2 || words[0] != "order" { return unknown() }
+    if n == 2 && words[1] == "list" {
+        return Reply { text: "Reel  Issue  Label (unverified)\n  a     17   Relief · water damage\n  b     16   Relief · archive\n  c     17   Stores · local copy\n  d     17   Relief · second print\nTrusted public keys   bell · Relief   kiln · Stores" }
+    }
+    if n == 2 && words[1] == "status" { return order_status(order) }
+    if n != 3 { return unknown() }
+    if words[1] == "load" {
+        let reel: u8 = match words[2] {
+            "a" => 1, "b" => 2, "c" => 3, "d" => 4,
+            _ => { return reject("Choose a reel from order list.") },
+        }
+        order = Order { reel: reel }
+        return order_status(order)
+    }
+    if words[1] != "verify" { return unknown() }
+    if words[2] != "bell" && words[2] != "kiln" {
+        return reject("Unknown public key. See order list for trusted tags.")
+    }
+    let copy = slip(order.reel)
+    if !copy.intact || copy.key != words[2] {
+        return reject("Signature does not match these bytes and this key.\nCheck the release ticket and try another copy or key.")
+    }
+    order.verified = true
+    order_status(order)
+}

@@ -1,0 +1,27 @@
+namespace game
+
+// Room ids are permanent. Visiting or replaying a room does not erase its
+// crossing. A later joint mission can consume a powered service as a prerequisite.
+priv fn circuit(room: u8) -> u32
+    requires room >= 1 && room <= 32
+{
+    1 << (room - 1).to_u32()
+}
+
+priv fn powered(cleared: u32, required: u32, lamp: u8) -> u8 {
+    if (cleared & required) == required { lamp } else { 0 }
+}
+
+// Each bit is a lamp on Dispatch's switchboard. The browser only paints them.
+priv fn power(cleared: u32) -> u8 {
+    let harbor: u32 = 0x01f
+    let signal: u32 = 0x3e0
+    powered(cleared, harbor, 1) |
+    powered(cleared, signal, 2) |
+    powered(cleared, harbor | signal, 4) |
+    powered(cleared, circuit(1) | circuit(8), 8) |
+    powered(cleared, circuit(2) | circuit(9), 16) |
+    powered(cleared, circuit(3) | circuit(6), 32) |
+    powered(cleared, circuit(4) | circuit(10), 64) |
+    powered(cleared, circuit(5) | circuit(7), 128)
+}

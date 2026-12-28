@@ -76,6 +76,71 @@ export const guides: Record<Station, Guide> = {
       ['Google SRE · Canary releases', 'https://sre.google/workbook/canarying-releases/'],
     ],
   },
+  6: {
+    question: 'Who can open an encrypted pouch?',
+    concept: 'The recipient shares a public encryption key and keeps a matching private key secret. Pick the public key from a trusted directory. The recipient needs the private key to open the message. A separate signing key can establish who sent it.',
+    checks: [
+      ['keys list', 'Compare owners and allowed uses.'],
+      ['pouch status', 'Check the recipient before loading.'],
+    ],
+    model: 'These are key labels. No roster or real keys are stored here. In a hybrid system, public-key cryptography can protect a short session key that in turn protects the message.',
+    references: [
+      ['OpenPGP · Confidentiality', 'https://www.rfc-editor.org/rfc/rfc9580.html#section-2.1'],
+      ['RFC 9180 · Hybrid encryption', 'https://www.rfc-editor.org/rfc/rfc9180.html#section-1'],
+    ],
+  },
+  7: {
+    question: 'What does a valid signature prove?',
+    concept: 'A signer uses a private key. A verifier uses the corresponding trusted public key to check the signature against the message. The message stays readable. A valid signature on a different issue or by a different office can still fail the release policy.',
+    checks: [
+      ['order list', 'Compare the reels with the release ticket.'],
+      ['order status', 'Read the result for this exact copy.'],
+    ],
+    model: 'The press supplies simulated signature results. A mismatch could come from changed bytes, a damaged signature or the wrong key. A printed label alone gives no proof.',
+    references: [
+      ['NIST · Digital signatures', 'https://csrc.nist.gov/glossary/term/digital_signature'],
+      ['OpenPGP · Signing', 'https://www.rfc-editor.org/rfc/rfc9580.html#section-2.2'],
+    ],
+  },
+  8: {
+    question: 'Which end of the SSH link is this key for?',
+    concept: 'Secure Shell (SSH) authenticates the server with its host key. A fingerprint identifies a key. Check it against a separate trusted source. For user authentication here, a local agent signs a proof and the server checks the public key registered for the account.',
+    checks: [
+      ['link status', 'Compare the host offer and the radio slip.'],
+      ['link keys', 'Match a local identity to the account.'],
+    ],
+    model: 'The link commands are fictional. Each radio tag stands for a full fingerprint. In practice compare the entire fingerprint through a trusted channel. Stop if the records disagree.',
+    references: [
+      ['OpenSSH · Host fingerprints', 'https://man.openbsd.org/ssh#VERIFYING_HOST_KEYS'],
+      ['RFC 4252 · User keys', 'https://www.rfc-editor.org/rfc/rfc4252.html#section-7'],
+    ],
+  },
+  9: {
+    question: 'Can the client trust this HTTPS service?',
+    concept: 'TLS protects the connection. A server presents its certificate (the leaf) and usually an intermediate certificate. The client validates the path to a root it already trusts. It also checks the requested name against the Subject Alternative Name (SAN), the date and the allowed use.',
+    checks: [
+      ['cert check', 'Read the client’s name, time, usage and path checks.'],
+      ['cert list', 'Compare the available leaves and issuers.'],
+    ],
+    model: 'This stand uses exact DNS names and whole days in June. It supplies the signature and issuer checks. A real TLS client applies additional policy and checks proof that the server holds the private key.',
+    references: [
+      ['RFC 9525 · Service names', 'https://www.rfc-editor.org/rfc/rfc9525.html#section-6'],
+      ['RFC 5280 · Certificate paths', 'https://www.rfc-editor.org/rfc/rfc5280.html#section-6'],
+    ],
+  },
+  10: {
+    question: 'Does signing in grant a cargo permit?',
+    concept: 'Authentication establishes identity. Multi-factor authentication (MFA) combines different kinds of proof, such as something you have and something you know. Authorization then decides which actions that identity may perform. A scope limits what a permit covers.',
+    checks: [
+      ['shift status', 'Check the session and active permit.'],
+      ['shift scopes', 'Match the permit to the courier’s job.'],
+    ],
+    model: 'Each proof is a simulated receipt for Nia. Never enter credentials. Here a fresh reading ends the old session. The authorization desk checks the courier’s assignment separately.',
+    references: [
+      ['NIST · Authentication factors', 'https://pages.nist.gov/800-63-4/sp800-63b.html'],
+      ['OWASP · Authorization', 'https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html'],
+    ],
+  },
 }
 
 export function referenceLinks(parent: HTMLElement, id: Station, firstOnly = false) {

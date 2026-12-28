@@ -6,11 +6,16 @@ priv struct State {
     unlocked: bool
     completed: bool
     room: u8 = 1
-    cleared: u8 = 0
+    cleared: u32 = 0
     tide: Tide = Tide {}
     pumps: Pumps = Pumps {}
     roles: Roles = Roles {}
     beacon: Beacon = Beacon {}
+    pouch: Pouch = Pouch {}
+    order: Order = Order {}
+    link: Link = Link {}
+    tls: Tls = Tls {}
+    shift: Shift = Shift {}
 }
 
 priv fn initial(net: Station) -> State {
@@ -78,6 +83,11 @@ priv fn command(net: Station, mut state: State, input: str) -> Reply
         3 => pump_command(mut state.pumps, words.view_of()),
         4 => access_command(mut state.roles, words.view_of()),
         5 => release_command(mut state.beacon, words.view_of()),
+        6 => pouch_command(mut state.pouch, words.view_of()),
+        7 => order_command(mut state.order, words.view_of()),
+        8 => link_command(mut state.link, words.view_of()),
+        9 => cert_command(mut state.tls, words.view_of()),
+        10 => shift_command(mut state.shift, words.view_of()),
         _ => reject("Invalid station."),
     }
 }

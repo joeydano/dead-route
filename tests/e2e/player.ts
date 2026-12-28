@@ -86,3 +86,38 @@ export async function closeTerminal(page: Page) {
   await expect(page.locator('#terminal')).toBeHidden()
   await expect(page.locator('#room')).toBeFocused()
 }
+
+export async function select(page: Page, room: number) {
+  await page.keyboard.press('m')
+  await expect(page.locator('#chart')).toBeVisible()
+  await page.keyboard.press(String(room % 10))
+  await page.clock.runFor(64)
+  await expect(page.locator('#chart')).toBeHidden()
+  await expect(page.locator('#stop-number')).toHaveText(String(room).padStart(2, '0'))
+  await expect(page.locator('#room')).toBeFocused()
+}
+
+export async function interact(page: Page, text: string) {
+  await expect(page.locator('#prompt')).toHaveText('E ' + text)
+  await page.keyboard.press('e')
+}
+
+export async function consoleAt(page: Page, subject: string) {
+  await interact(page, 'Use console')
+  await expect(page.locator('#terminal')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#device')).toHaveText(subject)
+  await expect(page.locator('#command')).toBeFocused()
+}
+
+export async function next(page: Page, title: string, station: number) {
+  await expect(page.locator('#end-title')).toHaveText(title)
+  await expect(page.locator('#ending')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#further a')).toHaveAttribute('target', '_blank')
+  await expect(page.locator('#next')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.clock.runFor(64)
+  await expect(page.locator('#stop-number')).toHaveText(String(station).padStart(2, '0'))
+  await expect(page.locator('#room')).toBeFocused()
+  await expect(page.locator('#ending')).toBeHidden()
+  await expect(page.locator('#station')).not.toHaveClass(/online/)
+}

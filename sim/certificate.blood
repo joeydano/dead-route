@@ -1,0 +1,132 @@
+namespace game
+
+// Fictional HTTPS test stand. All dates are inclusive station days in
+// June 2032. The client has a fixed reference name, clock and trust store.
+priv const CLINIC_HOST: str = "clinic.harbor.test"
+priv const STATION_DAY: u8 = 15
+
+@derive(Copy, Eq, Show)
+priv enum Issuer { Missing, Bay, Lab }
+
+@derive(Copy, Eq, Show)
+priv struct Tls {
+    leaf: u8 = 1
+    intermediate: Issuer = .Missing
+}
+
+priv struct Certificate {
+    tag: str
+    dns: str = "clinic.harbor.test"
+    from_day: u8 = 1
+    last_day: u8 = 30
+    issuer: Issuer = .Bay
+    server: bool = true
+}
+
+priv fn certificate(id: u8) -> Certificate {
+    match id {
+        2 => Certificate { tag: "c14", dns: "ferry.harbor.test" },
+        3 => Certificate { tag: "c15" },
+        4 => Certificate { tag: "c16", server: false },
+        5 => Certificate { tag: "c17", issuer: .Lab },
+        6 => Certificate { tag: "c18", from_day: 20 },
+        _ => Certificate { tag: "c12", last_day: 10 },
+    }
+}
+
+@derive(Copy, Eq, Show)
+priv enum DateCheck { Early, Current, Expired }
+
+priv fn validity(leaf: Certificate, day: u8) -> DateCheck {
+    if day < leaf.from_day { return .Early }
+    if day > leaf.last_day { return .Expired }
+    .Current
+}
+
+// A supplied path result models the signatures and CA constraints for each
+// possible issuer. Only Bay chains to the client's preconfigured Port Root.
+@derive(Copy, Eq, Show)
+priv enum Chain { Incomplete, WrongIssuer, Untrusted, Trusted }
+
+priv fn path_check(leaf: Certificate, intermediate: Issuer) -> Chain {
+    if intermediate == .Missing { return .Incomplete }
+    if leaf.issuer != intermediate { return .WrongIssuer }
+    if intermediate == .Lab { return .Untrusted }
+    .Trusted
+}
+
+// Four lamps on the clock gallery wall, in the order of the client report.
+priv fn cert_lamps(tls: Tls) -> u8 {
+    let leaf = certificate(tls.leaf)
+    flag(leaf.dns == CLINIC_HOST) |
+        (flag(validity(leaf, STATION_DAY) == .Current) << 1) |
+        (flag(leaf.server) << 2) |
+        (flag(path_check(leaf, tls.intermediate) == .Trusted) << 3)
+}
+
+priv fn tls_ready(tls: Tls) -> bool { cert_lamps(tls) == 15 }
+
+priv fn issuer_tag(issuer: Issuer) -> str {
+    match issuer { .Missing => "none", .Bay => "bay", .Lab => "lab" }
+}
+
+priv fn cert_status(tls: Tls) -> Reply {
+    let leaf = certificate(tls.leaf)
+    let date = match validity(leaf, STATION_DAY) {
+        .Early => "not yet valid", .Current => "current", .Expired => "expired",
+    }
+    let purpose = if leaf.server { "TLS server" } else { "client only" }
+    let name = if leaf.dns == CLINIC_HOST { "match" } else { "wrong name" }
+    let path = match path_check(leaf, tls.intermediate) {
+        .Incomplete => "missing intermediate",
+        .WrongIssuer => "wrong intermediate",
+        .Untrusted => "Lab Root is outside the trust store",
+        .Trusted => "valid to Port Root",
+    }
+    let status = if tls_ready(tls) { "Clinic link ready." } else { "Held on test stand. Review cert list." }
+    Reply { text: "HTTPS · $CLINIC_HOST · June $STATION_DAY, 2032\n  Leaf     ${leaf.tag} · issued by ${issuer_tag(leaf.issuer)}\n  DNS SAN  ${leaf.dns} · $name\n  Days     ${leaf.from_day}–${leaf.last_day} June · $date\n  Usage    $purpose\n  Chain    ${issuer_tag(tls.intermediate)} · $path\n$status" }
+}
+
+priv fn cert_list() -> Reply {
+    let list = "June 2032   SAN     Days     Use     Issuer"
+    for id in 1..7 {
+        let leaf = certificate(id.to_u8())
+        let host = if leaf.dns == CLINIC_HOST { "clinic" } else { "ferry " }
+        let use_for = if leaf.server { "server" } else { "client" }
+        let tag = leaf.tag.clone()
+        while tag.len() < 12 { tag.push(" ") }
+        let start = if leaf.from_day < 10 { " ${leaf.from_day}" } else { "${leaf.from_day}" }
+        list.push("\n$tag$host  $start–${leaf.last_day}    $use_for  ${issuer_tag(leaf.issuer)}")
+    }
+    list.push("\nNames end in .harbor.test · today is June $STATION_DAY\nbay → Port Root (trusted)    lab → Lab Root (untrusted)")
+    Reply { text: list }
+}
+
+priv fn cert_command(mut tls: Tls, words: [str]) -> Reply {
+    let n = words.len()
+    if n == 1 && words[0] == "help" {
+        return Reply { text: "cert list  ·  Compare available server bundles\ncert check  ·  Read the client's validation report\ncert leaf <tag>  ·  Stage a service certificate\ncert chain <bay|lab|none>  ·  Stage an intermediate\nclear  ·  Clear the display\n\nThe client checks every change against Port Root." }
+    }
+    if n < 2 || words[0] != "cert" { return unknown() }
+    if n == 2 && words[1] == "check" { return cert_status(tls) }
+    if n == 2 && words[1] == "list" { return cert_list() }
+    if n != 3 { return unknown() }
+    if words[1] == "leaf" {
+        for id in 1..7 {
+            if certificate(id.to_u8()).tag == words[2] {
+                tls.leaf = id.to_u8()
+                return cert_status(tls)
+            }
+        }
+        return reject("Unknown leaf. Use cert list for the available tags.")
+    }
+    if words[1] == "chain" {
+        let issuer: Issuer = match words[2] {
+            "bay" => .Bay, "lab" => .Lab, "none" => .Missing,
+            _ => { return reject("Choose bay, lab or none. The trust store is fixed.") },
+        }
+        tls.intermediate = issuer
+        return cert_status(tls)
+    }
+    unknown()
+}

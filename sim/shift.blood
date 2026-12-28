@@ -1,0 +1,62 @@
+namespace game
+
+// The reader reports completed proofs for one fictional operator. A fresh
+// reading discards the previous session, including any existing permit.
+@derive(Copy, Eq, Show)
+priv enum Proof { None, Fob, Phrase }
+
+@derive(Copy, Eq, Show)
+priv struct Shift {
+    proof: Proof = .None
+    permit: bool = false
+}
+
+priv fn shift_ready(shift: Shift) -> bool {
+    shift.proof == .Phrase && shift.permit
+}
+
+priv fn read_badge(mut shift: Shift, phrase: bool) -> Reply {
+    shift = Shift { proof: if phrase { .Phrase } else { .Fob } }
+    if !phrase {
+        return Reply { text: "Badge and fob both prove possession. Nia still needs a different kind of proof." }
+    }
+    Reply { text: "Nia signed in with her badge and passphrase. Request the pickup permit at the console." }
+}
+
+priv fn shift_status(shift: Shift) -> Reply {
+    let login = match shift.proof {
+        .None => "No session. Meet Nia at the reader.",
+        .Fob => "Badge + fob · possession twice. No session.",
+        .Phrase => "Badge + passphrase · possession + knowledge. Signed in.",
+    }
+    let scope = if shift.permit { "pickup · crate 17 only" } else { "none" }
+    Reply { text: "Courier · Nia\n$login\nActive permit   $scope" }
+}
+
+priv fn shift_command(mut shift: Shift, words: [str]) -> Reply {
+    let n = words.len()
+    if n == 1 && words[0] == "help" {
+        return Reply { text: "shift status  ·  Check Nia's session and permit\nshift scopes  ·  Compare job and permit scopes\nshift request <scope>  ·  Request a permit for Nia\nshift end  ·  Close the session and clear its permit\nclear  ·  Clear the display\n\nUse E at the reader. Never type a real credential." }
+    }
+    if n < 2 || words[0] != "shift" { return unknown() }
+    if n == 2 && words[1] == "status" { return shift_status(shift) }
+    if n == 2 && words[1] == "scopes" {
+        return Reply { text: "Job ticket · Nia · collect crate 17 for Clinic\n  pickup   Collect crate 17 only  · assigned courier\n  fleet    Manage all cargo       · supervisor only" }
+    }
+    if n == 2 && words[1] == "end" {
+        shift = Shift {}
+        return Reply { text: "Signed out. No permit remains." }
+    }
+    if n != 3 || words[1] != "request" { return unknown() }
+    if words[2] != "pickup" && words[2] != "fleet" {
+        return reject("Check shift scopes for the available permits.")
+    }
+    if shift.proof != .Phrase {
+        return reject("No authenticated session. Bring two different kinds\nof proof to the reader.")
+    }
+    if words[2] == "fleet" {
+        return reject("Signed in as Nia. Fleet duties exceed her job ticket.\nCheck shift scopes for a narrower permit.")
+    }
+    shift.permit = true
+    Reply { text: "Pickup authorized · Nia · crate 17 only. Gate unlocked." }
+}

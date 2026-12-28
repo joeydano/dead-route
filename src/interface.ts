@@ -1,7 +1,9 @@
 import { HEIGHT, layouts, WIDTH, type Target } from './layout.ts'
 import { missions, numberOf } from './missions.ts'
-import { get, Panels } from './panels.ts'
+import { get } from './dom.ts'
+import { Panels } from './panels.ts'
 import { COMMAND_BYTES, type Equipment, type Snapshot, type Station } from './simulation.ts'
+import { districtStatus } from './station-map.ts'
 
 const limit = 100
 const movement = new Set(['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'])
@@ -40,10 +42,7 @@ export class Interface {
       stop: () => this.stop(),
       resume: () => (this.terminal.open ? this.input : this.room).focus({ preventScroll: true }),
       visit: id => this.actions.visit(id),
-      patch: sensor => {
-        const result = this.actions.equipment(sensor ? 'sensor' : 'auxiliary')
-        this.showNotice('Patch board', result.text)
-      },
+      hardware: item => this.operate(item),
     }, options.signal)
     window.addEventListener('keydown', e => this.keydown(e), options)
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()), options)
@@ -94,6 +93,7 @@ export class Interface {
     get('indicator').textContent = get('subject').textContent = mission.status[0]
     get('device').textContent = mission.status[1]
     get('host').textContent = mission.terminal
+    get('console-mode').textContent = state.room > 5 ? 'Simulation · no real credentials' : 'Simulated admin access'
     this.stop()
     this.hintIndex = this.cursor = this.history.length = 0
     this.showingClue = false
@@ -171,12 +171,24 @@ export class Interface {
     } else if (target === 'rack' && this.station === 3) {
       this.notice.hidden = true
       this.panels.chooseInput()
+    } else if (target === 'rack' && this.station === 10) {
+      this.notice.hidden = true
+      this.panels.chooseProof()
     } else if (target === 'rack' && this.station === 5) {
-      const result = this.actions.equipment('test')
-      this.showNotice(missions[5].rack[0], result.text, missions[5].rack[2])
+      this.operate('test')
+    } else if (target === 'rack' && this.station === 6) {
+      this.operate('load')
+    } else if (target === 'rack' && this.station === 8) {
+      this.operate('radio')
     } else {
       this.showNotice(...missions[this.station][target])
     }
+  }
+
+  private operate(item: Equipment) {
+    const result = this.actions.equipment(item)
+    const [label, , detail] = missions[this.station].rack
+    this.showNotice(label, result.text, item === 'test' || item === 'radio' ? detail : '')
   }
 
   private hint() {
@@ -243,6 +255,8 @@ export class Interface {
   render(state: Snapshot) {
     const mission = missions[state.room]
     get('station').classList.toggle('online', state.unlocked)
+    const district = districtStatus(state)
+    if (get('district-label').textContent !== district) get('district-label').textContent = district
     const status = mission.status[state.unlocked ? 3 : 2]
     document.querySelectorAll('.signal').forEach(el => {
       if (el.textContent !== status) el.textContent = status

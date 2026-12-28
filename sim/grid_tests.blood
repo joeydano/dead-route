@@ -1,0 +1,27 @@
+namespace game
+
+test "grid powers each shared service only when both feeder rooms have cleared" {
+    assert power(0) == 0
+    assert power(31) == 1
+    assert power(992) == 2
+    assert power(1023) == 255
+    assert power(1024) == 0
+    assert power(128 | 1) == 8
+    assert power(256 | 2) == 16
+    assert power(32 | 4) == 32
+    assert power(512 | 8) == 64
+    assert power(64 | 16) == 128
+    for mask in 0..1024 {
+        let record = mask.to_u32()
+        let grid = power(record)
+        assert ((grid & 1) != 0) == (mask % 32 == 31)
+        assert ((grid & 2) != 0) == (mask / 32 == 31)
+        assert ((grid & 4) != 0) == (mask == 1023)
+        let signal: [u64; 5] = [8, 9, 6, 10, 7]
+        for i in 0..5 {
+            let harbor = (mask & (1 << i)) != 0
+            let other = (mask & (1 << (signal[i] - 1))) != 0
+            assert ((grid & (8 << i.to_u8())) != 0) == (harbor && other)
+        }
+    }
+}

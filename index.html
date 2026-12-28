@@ -20,13 +20,13 @@
           <div class="subtitle"><b id="stop-number">01</b> <span>//</span> <span id="stop-name">The Silent Relay</span></div>
         </div>
         <div class="mission">
-          <div class="eyebrow"><i class="diamond"></i> Objective</div>
+          <div class="eyebrow"><i class="diamond"></i> Objective <span id="district-label"></span></div>
           <div id="objective" aria-live="polite">Restore contact with the door controller</div>
         </div>
         <nav aria-label="Room controls">
-          <button id="map" aria-keyshortcuts="M" aria-label="Route map" disabled>
+          <button id="map" aria-keyshortcuts="M" aria-label="Station map" disabled>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg>
-            Route <kbd>M</kbd>
+            Map <kbd>M</kbd>
           </button>
           <button id="guide" aria-keyshortcuts="G" aria-label="Field guide" disabled>
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 4v15q5-1 10 2 5-3 10-2V4q-5-1-10 2v15"/></svg>
@@ -82,7 +82,7 @@
         <p id="terminal-hint" role="status" hidden></p>
         <div class="panel-foot">
           <span>↑ ↓ History</span>
-          <span>Simulated admin access</span>
+          <span id="console-mode">Simulated admin access</span>
           <button id="console-guide">Field guide</button>
           <button id="console-hint">Hint</button>
         </div>
@@ -92,11 +92,12 @@
         <h2 id="end-title"></h2>
         <ol id="route"></ol>
         <p id="lesson"></p>
+        <div id="connection"></div>
         <blockquote id="radio"></blockquote>
         <div class="reading"><button id="review">Field guide <kbd>G</kbd></button><span id="further"></span></div>
         <div class="actions">
           <button id="replay" aria-keyshortcuts="R">Replay <span aria-hidden="true">↻</span></button>
-          <button id="end-map">Route <kbd>M</kbd></button>
+          <button id="end-map">Map <kbd>M</kbd></button>
           <button id="next" class="primary" autofocus>Next station →</button>
         </div>
       </dialog>
@@ -118,22 +119,75 @@
       </dialog>
       <dialog id="chart" aria-labelledby="route-title">
         <div class="panel-head">
-          <h2 id="route-title">The harbor run</h2>
+          <h2 id="route-title">Station map <span id="station-count"></span></h2>
           <button id="close-map" autofocus>Close <kbd>Esc</kbd></button>
         </div>
         <div class="chart-grid">
           <div class="chart-art">
-            <div id="coast" aria-hidden="true"></div>
+            <div id="coast">
+              <div id="terrain" aria-hidden="true"></div>
+              <svg id="delivery" viewBox="0 0 270 184" shape-rendering="crispEdges" aria-hidden="true" hidden>
+                <path fill="#0b192c" d="M81 98h105v3H81z"/>
+                <path fill="#d5c9ab" d="M82 99h103v1H82z"/>
+                <g id="tram">
+                  <path fill="#091221" d="M0 103h20v12H0zM3 98h2v5H3zM15 98h2v5h-2z"/>
+                  <path fill="#df5d42" d="M1 104h18v10H1z"/>
+                  <path fill="#ffdea4" d="M2 105h4v4H2zM14 105h4v4h-4zM9 106h2v6H9zM7 108h6v2H7z"/>
+                  <path fill="#913c40" d="M1 113h18v1H1z"/>
+                </g>
+              </svg>
+              <svg id="circuit" viewBox="0 0 270 184" aria-hidden="true"><path id="trace"/></svg>
+              <div id="pins" role="group" aria-label="Travel to a station"></div>
+              <button id="hub" aria-label="View Dispatch services">Dispatch</button>
+              <div class="map-key" aria-hidden="true">
+                <span>◇ Here</span><span>✓ Restored</span><span>┄ Planned</span>
+              </div>
+            </div>
             <div class="chart-info">
               <div class="eyebrow" id="progress"></div>
               <p id="dispatch"></p>
             </div>
           </div>
-          <div>
+          <div class="itinerary">
+            <div id="districts" role="group" aria-label="Map view">
+              <button id="harbor-view">Harbor</button>
+              <button id="signal-view">Signal House</button>
+              <button id="dispatch-view">Dispatch</button>
+            </div>
             <div id="stops"></div>
-            <p id="map-note">Switching stations resets the room. Completed stops stay marked until you reload.</p>
+            <div id="services" hidden></div>
+            <p id="map-note">← → Change view · 1–9 or 0 for room 10<br>Travel resets the room. Progress lasts until reload.</p>
           </div>
         </div>
+      </dialog>
+      <dialog id="reader" aria-labelledby="reader-title">
+        <div class="panel-head">
+          <h2 id="reader-title">Courier reader</h2>
+          <button id="close-reader" autofocus>Close <kbd>Esc</kbd></button>
+        </div>
+        <article>
+          <div class="credential">
+            <svg viewBox="0 0 38 42" width="66" height="74" aria-hidden="true" shape-rendering="crispEdges">
+              <path fill="#17313e" stroke="#578997" d="M1 3h36v38H1z"/>
+              <path fill="#07121b" d="M13 6h12v3H13z"/>
+              <path fill="#b95c3f" d="M11 17h16v9h-4v3H13v-3h-2z"/>
+              <path fill="#f1b181" d="M15 18h12v7H15zM17 25h7v2h-7z"/>
+              <path fill="#0b1523" d="M22 20h2v3h-2zM15 18h12v2H15z"/>
+              <path fill="#54d5bd" d="M11 15h16v2h3v2H9v-2h2zM14 13h10v2H14zM9 28h20v9H9z"/>
+              <path fill="#ffc65c" d="M12 27h15v4H12zM14 30h5v5h-5z"/>
+            </svg>
+            <div>
+              <div class="eyebrow">Nia · Clinic courier</div>
+              <h3>Badge presented</h3>
+              <p>Her badge proves possession. Choose a second, independent factor.</p>
+            </div>
+          </div>
+          <div class="proof-choices">
+            <button id="fob"><kbd>1</kbd><span>Key fob<small>Another device she has</small></span></button>
+            <button id="phrase"><kbd>2</kbd><span>Passphrase<small>A phrase she knows</small></span></button>
+          </div>
+          <p id="reader-help">Nia supplies the proof herself. Each reading starts a fresh session.</p>
+        </article>
       </dialog>
       <dialog id="patch" aria-labelledby="board-title">
         <div class="panel-head">

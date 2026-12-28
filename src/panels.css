@@ -27,23 +27,6 @@ dialog a:hover { color: #cdeaff }
 #examples button { min-height: 32px; padding-inline: 8px; background: #071820 }
 #examples button:hover { border-color: var(--mint) }
 #references { margin-top: 8px; gap: 10px 24px }
-#chart { width: min(728px, 94vw) }
-.chart-grid { display: grid; grid-template-columns: 44% 56% }
-.chart-grid > div:last-child { padding: 18px 22px }
-.chart-art { background: #0b1b31; border-right: 1px solid var(--line); display: flex; flex-direction: column }
-#coast { flex: 1; min-height: 215px; position: relative }
-#coast canvas { width: 100%; height: 100%; position: absolute; inset: 0; image-rendering: pixelated }
-.chart-info { padding: 20px 23px; border-top: 1px solid #30425a }
-.chart-info p { font-size: 15px; margin-top: 9px }
-#stops { display: grid; gap: 7px }
-#stops button { width: 100%; text-align: left; gap: 13px; justify-content: flex-start; padding: 10px 12px; min-height: 64px; font-size: 17px }
-#stops b { font: 500 12px var(--mono); color: var(--mint); margin-left: auto }
-#stops small { display: block; font-size: 14px; margin-top: 6px; font-weight: 500; color: #acc1d5 }
-#stops kbd { min-width: 30px; height: 30px }
-#stops button[aria-current=true] { background: #251f1a; border-color: #b47b43 }
-#stops button[aria-current=true] :is(b, kbd) { color: #ffbc73 }
-#stops button:hover { border-color: var(--amber) }
-#map-note { margin-top: 14px; color: #abbdd1; font-size: 14px }
 #route.one-way #router { width: 28% }
 #route.one-way li { width: 32% }
 #route.one-way li + li::before { content: '→'; left: -6% }
@@ -59,14 +42,6 @@ dialog a:hover { color: #cdeaff }
   dialog article { padding: 18px }
   .actions { gap: 8px }
   #ending .actions button { font-size: 14px; padding-inline: 10px }
-  #chart .chart-grid { grid-template-columns: 100% }
-  .chart-art { flex-direction: row; border-bottom: 1px solid var(--line); border-right: 0 }
-  #coast { flex: none; width: 28%; min-height: 110px }
-  .chart-info { padding: 12px; border: 0 }
-  .chart-info p, #map-note { font-size: 13px }
-  #stops button { min-height: 54px; font-size: 15px }
-  .chart-grid > div:last-child { padding: 14px }
-  #stops small { font-size: 12px }
   nav { gap: 4px }
 }
 @media (max-width: 490px) {
@@ -77,4 +52,96 @@ dialog a:hover { color: #cdeaff }
   .panel-foot span:nth-child(2) { display: none }
   #ending .primary { width: 100% }
   #ending h2 { font-size: 30px }
+}
+
+#district-label { color: var(--muted); letter-spacing: .9px }
+#district-label::before { content: '/'; margin-right: 9px; color: #667584 }
+#connection { color: var(--mint); margin-top: 11px; font: 500 13px/1.4 var(--mono) }
+#reader { width: min(538px, 94vw) }
+#reader article { background: radial-gradient(circle at 3% 24%, #15434177, transparent 50%) }
+.credential { display: flex; align-items: center; gap: 20px }
+.credential svg { flex: none; width: 80px; height: auto }
+.credential h3 { font-size: 25px; margin-block: 4px }
+.proof-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 22px 0 14px }
+.proof-choices button { padding: 15px 10px; justify-content: flex-start; text-align: left; font-size: 17px }
+.proof-choices small { display: block; color: #a5bdc7; font-weight: 500; margin-top: 8px; font-size: 13px }
+#reader-help { font-size: 14px; color: var(--muted) }
+
+/* Station chart. Pins stay on their terrain coordinates as the chart scales. */
+#chart { width: min(960px, 96vw) }
+#station-count { font: 500 12px var(--mono); color: var(--mint); letter-spacing: .8px; text-transform: uppercase }
+.chart-grid { display: grid; grid-template-columns: 56% 44% }
+.chart-art { background: #0b1b2c; border-right: 1px solid var(--line); display: flex; flex-direction: column }
+#coast { aspect-ratio: 270 / 184; position: relative; isolation: isolate; background: #0a1929 }
+#terrain, #terrain canvas { width: 100%; height: 100%; position: absolute; inset: 0; image-rendering: pixelated }
+#pins button, #hub {
+  min-height: 0; height: clamp(25px, 3.4vw, 34px); padding: 0; border: 2px solid #94bdd1;
+  font: 500 clamp(11px, 1.45vw, 14px)/1 var(--mono); position: absolute;
+  transform: translate(-50%, -50%); color: #dbedfa; border-radius: 50%;
+  aspect-ratio: 1; background: #0a1b2a; box-shadow: 0 0 0 2px #061421;
+}
+#pins button.lit, #hub.lit { border-color: var(--mint); background: #0c3f40; color: var(--mint) }
+#pins button.lit::after {
+  content: '✓'; font: 700 11px/15px sans-serif; width: 15px; height: 15px; border-radius: 50%;
+  color: #062827; background: var(--mint); position: absolute; bottom: -4px; right: -5px;
+}
+#pins button[aria-current=true] { border-color: var(--amber); background: #382316; color: #ffbd69 }
+#hub {
+  left: 50%; top: 51%; aspect-ratio: auto; width: 18%; border-radius: 4px; height: 8%;
+  font-size: clamp(10px, 1.25vw, 12px); text-transform: uppercase; letter-spacing: .7px;
+}
+#pins button:hover, #hub:hover { border-color: #fff; color: #fff; background: #1c3b55 }
+.map-key {
+  display: flex; position: absolute; inset: auto 0 3%; gap: 20px; justify-content: center;
+  font: 500 12px var(--mono); color: #c3d2e1; text-shadow: 0 1px 3px #05162b;
+}
+.map-key span:first-child { color: var(--amber) }
+.map-key span:nth-child(2) { color: var(--mint) }
+.chart-info { flex: 1; padding: 16px 22px; border-top: 1px solid #30425a }
+.chart-info p { margin-top: 6px; font-size: 15px }
+.itinerary { padding: 16px 18px 13px }
+#districts { display: flex; gap: 3px; margin-bottom: 13px; background: #060f19; padding: 3px; border-radius: 6px }
+#districts button { flex: 1 0 auto; padding: 0 6px; font-size: 14px; background: transparent; color: var(--muted); border: 1px solid transparent; min-height: 34px }
+#districts button[aria-pressed=true] { background: #22374b; border-color: #425771; color: var(--paper) }
+#districts button:hover { border-color: #71859a }
+#stops, #services { display: grid; gap: 6px }
+.itinerary :is(#stops, #services) button {
+  text-align: left; gap: 12px; justify-content: flex-start; padding: 9px 11px; min-height: 62px; font-size: 17px; line-height: 1.15;
+}
+.itinerary b { font: 500 12px var(--mono); color: var(--mint); margin-left: auto; white-space: nowrap }
+.itinerary small { display: block; font-size: 14px; margin-top: 5px; font-weight: 500; color: #acc1d5 }
+.itinerary kbd { min-width: 30px; height: 30px }
+.itinerary .lit kbd { color: var(--mint); background: #0e2e30; border-color: #316460 }
+#stops button[aria-current=true] { background: #251f1a; border-color: #b47b43 }
+#stops button[aria-current=true] :is(b, kbd) { color: #ffbc73 }
+#services button:disabled { cursor: default; opacity: 1; border-color: #356763; background: #112629 }
+#services kbd { font-size: 11px; white-space: nowrap }
+.itinerary :is(#stops, #services) button:enabled:hover { border-color: var(--amber) }
+#map-note { margin-top: 12px; color: #abbdd1; font-size: 13px }
+@media (max-width: 940px) {
+  .chart-grid { grid-template-columns: 53% 47% }
+  .itinerary { padding: 12px }
+  .itinerary :is(#stops, #services) button { font-size: 15px; min-height: 56px }
+  .itinerary small, #districts button { font-size: 13px }
+  .map-key { font-size: 11px; gap: 12px }
+}
+@media (max-width: 760px) {
+  #chart { width: min(490px, 96vw) }
+  .chart-grid { grid-template-columns: 100% }
+  .chart-info { padding: 12px }
+  .chart-info p, #map-note { font-size: 13px }
+  #station-count { font-size: 10px; letter-spacing: 0 }
+  #district-label { font-size: 10px }
+  #hub { letter-spacing: 0; width: 22% }
+  .proof-choices { grid-template-columns: 1fr }
+  #services button { flex-wrap: wrap }
+}
+
+#delivery, #circuit { position: absolute; inset: 0; pointer-events: none; width: 100%; height: 100% }
+#tram { transform: translateX(166px); animation: crossing 3s steps(85) }
+@keyframes crossing { from { transform: translateX(81px) } to { transform: translateX(166px) } }
+#trace { fill: none; stroke-width: 1.7; filter: drop-shadow(0 1px 1px #000b) }
+#pins button.paired { color: #fff; border-color: #fff; box-shadow: 0 0 0 2px #071323, 0 0 18px #f8ffefa1 }
+@media (prefers-reduced-motion: reduce) {
+  #tram { animation: none }
 }

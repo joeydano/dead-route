@@ -151,7 +151,7 @@ test "every station supports direct repair and replay while only crossing record
         assert state.unlocked && !state.completed && state.cleared == cleared
         assert equipment(mut state, 2).kind == .Won
         let done = state
-        assert done.completed && done.cleared == (cleared | (1 << (id - 1)))
+        assert done.completed && done.cleared == (cleared | circuit(id))
         assert equipment(mut state, 2).kind != .Won
         let _ = submit(mut state, "release rollback")
         assert state == done
