@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07141e">
+<title>Dead Route · Station atlas</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #091622; --panel: #0b1e2c; --line: #264153; --soft: #a5c0cf;
+    --live: #75eac7; --plan: #afc9ea; --amber: #ffbe69;
+    --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font: 16px/1.45 system-ui, sans-serif;
+    color: #e4f2f6;
+    background: #06111b;
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; background: radial-gradient(ellipse at 40% 32%, #123249, transparent 64%); min-height: 100vh }
+  h1, h2, h3, p, ol, ul { margin: 0; padding: 0 }
+  button { cursor: pointer; color: inherit; font: inherit; background: none; border: 0; padding: 0 }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--amber); outline-offset: 4px; z-index: 5 }
+  a { color: #a8d7ef; text-underline-offset: 4px }
+  .micro, .brand, .number, #series, .legend, .chip, .endpoint, .proposal {
+    font: 600 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: 1px;
+  }
+  main { max-width: 1320px; margin: auto; padding: 26px clamp(18px, 3.8vw, 58px) 32px }
+  header, .bar, .heading, .modes, .legend, .brand, .key, footer { display: flex; align-items: center }
+  header, .heading, footer { justify-content: space-between; gap: 14px }
+  header { padding-bottom: 19px; border-bottom: 1px solid var(--line) }
+  .brand { font-size: 19px; letter-spacing: 0; gap: 3px; font-weight: 900 }
+  .brand span { color: var(--amber) }
+  .brand i { font: 500 12px var(--mono); padding: 4px 14px; margin-left: 13px; border-left: 1px solid #486072; color: var(--soft); letter-spacing: 1.6px }
+  .micro { color: var(--soft) }
+  header strong { color: var(--live); margin-right: 14px }
+  .heading { margin: 18px 0 22px }
+  h1 { font-size: clamp(29px, 3.2vw, 44px); line-height: 1.15; letter-spacing: -1.7px }
+  .lede { margin-top: 8px; font-size: 15px; color: #bfd2de }
+  .modes { background: #06121d; border: 1px solid #345164; border-radius: 7px; padding: 4px; flex-shrink: 0 }
+  .modes button { padding: 10px 17px; font-weight: 600; font-size: 14px; color: var(--soft); border-radius: 4px }
+  .modes button[aria-pressed=true] { color: var(--ink); background: var(--amber) }
+  .modes button:hover:not([aria-pressed=true]) { background: #192f42; color: white }
+  .board { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(350px, 1fr); border: 1px solid #385469; border-radius: 10px; background: var(--panel); overflow: clip }
+  .left { display: flex; flex-direction: column; background: #0b1d2b }
+  .map {
+    flex: 1; position: relative; isolation: isolate; min-height: 438px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 45%, #1e4962 0%, #11364e 38%, #102d44 61%, #0d2437 82%);
+  }
+  .map-bg, #network { position: absolute; inset: 0; width: 100%; height: 100% }
+  .map-bg { z-index: -2 }
+  #network { z-index: -1; stroke-width: .55; fill: none; stroke: #adc5d7a8; stroke-linecap: round }
+  #network path { stroke-dasharray: .75 1.4 }
+  #network .built { stroke: #75eac7; stroke-dasharray: none; stroke-width: .7 }
+  #network .active { stroke: var(--amber); stroke-dasharray: 1.3 .6; stroke-width: .85 }
+  .site {
+    position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 4px;
+    color: var(--plan); min-width: 88px; text-align: center;
+  }
+  .site .icon {
+    width: 55px; height: 55px; border: 2px dashed currentColor; border-radius: 50%; background: #0b1e2c;
+    display: grid; place-items: center; box-shadow: 0 0 0 5px #0c2334bd, 0 4px 15px 8px #06162461;
+  }
+  .site svg { width: 36px; height: 36px; stroke-width: 1.45; stroke: currentColor; fill: none; stroke-linejoin: round }
+  .site .tag { color: #dee7ff; background: #081928eb; border-radius: 3px; font-weight: 650; font-size: 14px; padding: 3px 9px; white-space: nowrap }
+  .site.built { color: var(--live) }
+  .site.built .icon { border-style: solid; background: #0c323e }
+  .site[aria-pressed=true], .site.related { color: var(--amber) }
+  .site[aria-pressed=true] .icon, .site.related .icon { background: #432d1d; box-shadow: 0 0 0 5px #fca34924, 0 2px 38px 5px #ffad4266 }
+  .site:hover .icon { color: #fff }
+  .site[aria-pressed=true] .tag, .site.related .tag { background: var(--amber); color: #271608 }
+  .legend { padding: 13px 22px; gap: 22px; color: var(--soft); background: #092031; border-top: 1px solid var(--line); font-size: 11px }
+  .key { gap: 8px }
+  .key::before { content: ''; border-top: 3px solid var(--live); width: 20px }
+  .key + .key::before { border-top: 2px dashed var(--plan) }
+  .key:last-child::before { border-top: 3px solid var(--amber) }
+  .guide { padding: 17px 23px 20px; border-top: 1px solid var(--line); background: #0b1b29 }
+  #series { color: var(--amber) }
+  #intent { color: #cee2ee; margin-top: 7px; font-size: 15px; line-height: 1.5 }
+  aside { border-left: 1px solid #365162; padding: 25px 25px 23px; background: linear-gradient(140deg,#132c3c,#0b1b29 69%); min-width: 0 }
+  h2 { font-size: 27px; letter-spacing: -.9px; margin: 4px 0 7px }
+  #scope { color: #c3d6e1; font-size: 15px; line-height: 1.5 }
+  #state { color: var(--live) }
+  #state.future { color: var(--plan) }
+  #cards { border-block: 1px solid #365062; margin: 17px 0; list-style: none }
+  li + li { border-top: 1px solid #293e50 }
+  li { display: flex; gap: 13px; padding: 11px 0; align-items: baseline }
+  li.incident { padding: 0 }
+  li button { text-align: left; padding: 12px 0; display: flex; gap: 13px; flex: 1; align-items: baseline }
+  li button::after { content: '→'; margin-left: auto; color: var(--amber) }
+  li button:hover { background: #213d4f }
+  .number { color: var(--amber); flex: none }
+  li b { font-size: 15px; line-height: 1.3; display: block }
+  li small { color: #b3cede; display: block; font-size: 13px; margin-top: 3px; line-height: 1.4 }
+  .proposal { color: #abdff7; text-align: left; letter-spacing: .4px; padding: 5px 0 }
+  .proposal:hover { color: var(--amber) }
+  footer { font-size: 13px; color: var(--soft); margin-top: 16px; flex-wrap: wrap }
+  footer a + a { margin-left: 15px }
+  @media (max-width: 1020px) {
+    main { padding-inline: 18px }
+    .board { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr) }
+    .legend { font-size: 10px; padding: 11px 15px; gap: 14px }
+    aside { padding: 20px }
+    .site .tag { font-size: 13px }
+    .site .icon { width: 48px; height: 48px }
+    .lede { max-width: 510px }
+  }
+  @media (max-width: 820px) {
+    .board { display: block }
+    .map { min-height: 410px }
+    aside { border-top: 1px solid var(--line); border-left: 0 }
+    .heading { flex-wrap: wrap }
+    header .micro { font-size: 10px; text-align: right }
+    header strong { display: block; margin: 0 }
+    .brand i { font-size: 10px; letter-spacing: .5px; margin-left: 6px; padding: 5px 6px }
+  }
+  @media (max-width: 540px) {
+    main { padding: 16px 9px }
+    h1 { font-size: 29px }
+    .map { min-height: 352px }
+    .site { min-width: 66px }
+    .site .icon { width: 40px; height: 40px }
+    .site svg { width: 27px; height: 27px }
+    .site .tag { font-size: 11px; padding-inline: 4px }
+    .legend { flex-wrap: wrap; gap: 8px; padding: 10px }
+    .key { gap: 4px; letter-spacing: .4px }
+    .key::before { width: 13px }
+    .guide { padding: 14px }
+    .modes button { padding: 9px 12px }
+    .brand i { display: none }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">DEAD<span>ROUTE</span><i>Station planning</i></div>
+    <div class="micro"><strong>10 rooms playable</strong>20 proposed</div>
+  </header>
+  <div class="heading">
+    <div>
+      <h1>Station atlas</h1>
+      <p class="lede">Compare two routes through the inlet. Select a district for its rooms or Dispatch for joint missions.</p>
+    </div>
+    <div class="modes" role="group" aria-label="Map design">
+      <button id="ring" aria-pressed="true">A · Dispatch Ring</button>
+      <button id="lines" aria-pressed="false">B · Twin Lines</button>
+    </div>
+  </div>
+  <div class="board">
+    <div class="left">
+      <div class="map" role="group" aria-label="Districts">
+        <svg class="map-bg" viewBox="0 0 720 440" preserveAspectRatio="none" aria-hidden="true" fill="none">
+          <defs>
+            <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+              <path d="M32 0H0V32" stroke="#cdeffb" opacity=".105"/>
+              <path d="M15 16h2M16 15v2" stroke="#bedfee" opacity=".12"/>
+            </pattern>
+            <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse">
+              <path d="M7 0 0 7" stroke="#83d5bf" opacity=".1"/>
+            </pattern>
+            <path id="rim" d="M0 0H314L274 42 223 62 217 91 208 108 143 119 119 136 141 175 186 187 169 210 118 220 105 241 120 269 92 302 137 338 115 351 105 367 157 391 171 440H0Z"/>
+            <g id="reef">
+              <use href="#rim" fill="#152f38" stroke="#37656b" stroke-width="50" opacity=".25"/>
+              <use href="#rim" fill="#113641" stroke="#558588" stroke-width="18" opacity=".35"/>
+              <use href="#rim" fill="#153e45" stroke="#61908a" stroke-width="2"/>
+              <use href="#rim" fill="url(#hatch)"/>
+              <use href="#rim" transform="translate(-23 -5) scale(.99 1.04)" stroke="#91c9b9" opacity=".25"/>
+              <use href="#rim" transform="translate(-52 -8) scale(.93 1.12)" stroke="#91c9b9" opacity=".2"/>
+              <path d="M52 138 74 99 131 82 170 21M8 128 46 69 126 44 147 16M10 362 43 331 30 253 49 230" stroke="#78b4ad" opacity=".35"/>
+              <path d="M149 198h65m-78 11h73m-99 12h82m-78 11h78" stroke="#6ca7b0" stroke-width="4" opacity=".32"/>
+              <path d="M16 29 33 12M38 34l12-14M4 419l37-34" stroke="#7fd6b4" opacity=".29" stroke-width="4"/>
+            </g>
+            <g id="rose" stroke="#b0e0ed" opacity=".66">
+              <circle r="16"/><path d="M0-24V24M-24 0H24M-8 8 0-17 8 8 0 1Z" fill="#9fc7c2"/>
+            </g>
+          </defs>
+          <use href="#reef"/>
+          <use href="#reef" transform="translate(720 440) rotate(180)"/>
+          <g stroke="#8bc9dd" opacity=".17" stroke-dasharray="3 5">
+            <circle cx="360" cy="220" r="88"/><circle cx="360" cy="220" r="161"/>
+            <path d="M0 220h720M360 0v440"/>
+          </g>
+          <g stroke="#4c8296" opacity=".5">
+            <path d="M202 265Q238 225 260 254T340 317 417 352M198 273Q240 240 259 264T335 329 410 361M442 114Q491 161 553 139L596 117M442 124Q491 171 553 149L599 125"/>
+          </g>
+          <path d="M373 168 416 199 400 247 362 274 307 241 320 192Z" stroke="#539691" fill="#235462"/>
+          <path d="M367 179 403 202 395 241 362 267 315 236 328 195Z" stroke="#468696" fill="#1d4051"/>
+          <rect width="720" height="440" fill="url(#grid)"/>
+          <use href="#rose" x="677" y="46"/>
+          <text x="677" y="17" font-family="monospace" font-size="11" text-anchor="middle" fill="#add3e5">N</text>
+          <path d="M21 404v8h60v-8M51 404v8" stroke="#b0d4d4" stroke-width="2"/>
+          <text x="20" y="430" font-family="monospace" font-size="10" fill="#add3e5">SCHEMATIC</text>
+        </svg>
+        <svg id="network" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="sites"></div>
+      </div>
+      <div class="legend">
+        <span class="key">In game</span><span class="key">Proposed</span><span class="key">Selected</span>
+      </div>
+      <div class="guide">
+        <div id="series"></div>
+        <p id="intent"></p>
+      </div>
+    </div>
+    <aside aria-labelledby="place">
+      <div id="state" class="micro"></div>
+      <h2 id="place" aria-live="polite"></h2>
+      <p id="scope"></p>
+      <ol id="cards"></ol>
+      <button class="proposal" id="inspect"></button>
+    </aside>
+  </div>
+  <footer>
+    <span>Planning view only. The game tracks crossings separately.</span>
+    <span><a href="STATION_PLAN.md">Design notes</a><a href="../README.md">Play guide</a></span>
+  </footer>
+</main>
+<script>
+// This document is a drawing and a room catalogue. It has no connection
+// to the player's session. Both plans use the same sites and lesson IDs.
+const sites = {
+  harbor: {
+    name: 'Harbor', start: 1, ring: [15, 53], lines: [15, 29], drill: 0,
+    icon: 'M3 28h26M10 27l3-14h6l3 14M9 13h14M12 12V6h8v6M10 6l6-4 6 4M5 9H1M27 9h4M11 20h10',
+    summary: 'Get the relief ferry Meridian alongside. Trace a route, bring the equipment back and light the breakwater.',
+    rooms: [
+      ['The Silent Relay', 'Choose a working default gateway.'],
+      ['False Bearing', 'Correct the live receiver’s DNS record.'],
+      ['Cold Start', 'Connect a sensor and recover its service.'],
+      ['Paper Trail', 'Limit the sorter to reading the manifest.'],
+      ['First Light', 'Stage, test and promote the beacon build.'],
+    ],
+  },
+  signal: {
+    name: 'Signal House', start: 6, ring: [85, 47], lines: [15, 72], drill: 1,
+    icon: 'M9 29l7-19 7 19M11 23h10M16 10V6M12 6a5 5 0 0 0 0 8M20 6a5 5 0 0 1 0 8M8 3a10 10 0 0 0 0 14M24 3a10 10 0 0 1 0 14',
+    summary: 'Rebuild the clinic’s secure communications and clear a courier for the relief shipment.',
+    rooms: [
+      ['Sealed Pouch', 'Protect a roster for its intended recipient.'],
+      ['Signed Orders', 'Check a signature, issuer and issue number.'],
+      ['The Far End', 'Verify the SSH host and the keeper separately.'],
+      ['Chain of Light', 'Repair the clinic’s TLS certificate bundle.'],
+      ['Shift Change', 'Combine two factors and request one permit.'],
+    ],
+  },
+  wind: {
+    name: 'Wind Farm', start: 11, ring: [57, 16], lines: [85, 29], drill: 2,
+    icon: 'M13 29l2-14h2l2 14M16 11 13 2l3-1 2 9M18 13l11 2-1 3-10-3M14 14 7 23l-2-2 8-9M10 29h12M16 11a2 2 0 1 0 .1 0',
+    summary: 'Bring turbine telemetry online. Separate a sensor failure from stale readings and a saturated queue.',
+    rooms: [
+      ['North Clock', 'Align event times to a trusted station clock.'],
+      ['Quiet Blades', 'Separate missing telemetry from zero output.'],
+      ['Tailwind', 'Find slow requests hidden by a healthy average.'],
+      ['Red Needle', 'Compare queue depth, traffic and capacity.'],
+      ['Watch Bell', 'Tune a sustained alert and route it to its owner.'],
+    ],
+  },
+  dock: {
+    name: 'Dry Dock', start: 16, ring: [43, 84], lines: [85, 72], drill: 3,
+    icon: 'M2 19l4 7h20l4-7-14-4zM8 17V9h16v8M12 9V4h8v5M16 15v11M2 29h28M3 12v5M29 12v5',
+    summary: 'Recover the cargo ledger after a flood. Validate a restoration before the dock accepts any new freight.',
+    rooms: [
+      ['Waterline', 'Separate a live replica from a recovery copy.'],
+      ['Last Good Tide', 'Select a recovery point within the loss budget.'],
+      ['Spare Slip', 'Restore in isolation and reconcile crate totals.'],
+      ['Double Entry', 'Handle a duplicate delivery without double count.'],
+      ['Return to Service', 'Prove readiness before switching back to live.'],
+    ],
+  },
+  yard: {
+    name: 'Switchyard', start: 21, ring: [21, 18], lines: [50, 16], drill: 1,
+    icon: 'M3 4h10v7H3zM19 4h10v7H19zM11 22h10v7H11zM8 11v5h16v-5M16 16v6M4 8h2M20 8h2M12 26h2',
+    summary: 'Reconnect the freight rail. Keep the ticket kiosks, maintenance crews and track signals on the intended networks.',
+    rooms: [
+      ['Lease Office', 'Match a device to the correct DHCP lease pool.'],
+      ['Colored Rails', 'Carry the correct VLAN across a trunk.'],
+      ['Split Track', 'Predict which matching prefix wins.'],
+      ['Return Ticket', 'Allow one approved service through a policy.'],
+      ['Old Address', 'Time a DNS change around cached answers.'],
+    ],
+  },
+  forge: {
+    name: 'Foundry', start: 26, ring: [79, 82], lines: [50, 84], drill: 4,
+    icon: 'M3 28V12l9 5v-5l8 5V4h6l2 24zM7 21h4v3H7zM15 21h4v3h-4zM20 8h6',
+    summary: 'Restart the station’s software workshop. Verify what went into a build and decide when a rollout should stop.',
+    rooms: [
+      ['Parts List', 'Match a component inventory to a locked build.'],
+      ['Clean Bench', 'Separate review jobs from trusted release jobs.'],
+      ['Maker’s Mark', 'Check the builder and source in provenance.'],
+      ['New Seal', 'Rotate a service identity using opaque labels.'],
+      ['Test Lantern', 'Compare a canary with its control and roll back.'],
+    ],
+  },
+  dispatch: {
+    name: 'Dispatch', ring: [50, 50], lines: [50, 50],
+    icon: 'M16 1 31 16 16 31 1 16ZM16 9l7 7-7 7-7-7ZM16 2v7M16 23v7M2 16h7M23 16h7',
+    summary: 'Five shared services already light up from paired crossings. Select a proposed incident to see how the lessons could meet in one repair.',
+  },
+}
+
+const drills = [
+  {
+    name: 'High Water', topic: 'DNS + TLS', rooms: [2, 9],
+    brief: 'The clinic shows its last saved report. The old receiver presents an archive certificate. Its replacement is missing an intermediate.',
+    clue: 'Compare the published address, the requested DNS name and the name on the certificate.',
+    finish: 'The original tide name reaches the live feed, passes the client’s checks and returns a fresh reading.',
+  },
+  {
+    name: 'Silent Mast', topic: 'Routing + SSH + network policy', rooms: [1, 8, 24],
+    brief: 'The keeper can reach the local relay. A replaced mast still needs an approved maintenance path and an independently verified identity.',
+    clue: 'Use the work order to separate a missing path, a blocked service and an unconfirmed host.',
+    finish: 'The verified keeper session works and unrelated traffic stays outside its approved scope.',
+  },
+  {
+    name: 'Flat Calm', topic: 'Service recovery + monitoring', rooms: [3, 12, 15],
+    brief: 'The wind board reads zero after a restart. One turbine is idle, another stopped reporting. A power cut can repeat the fault.',
+    clue: 'Compare sample ages, unit health, the input board and alert history.',
+    finish: 'Fresh samples survive a simulated restart and the alert goes to the right crew only when data is stale.',
+  },
+  {
+    name: 'One Crate', topic: 'Roles + MFA + data recovery', rooms: [4, 10, 18, 19],
+    brief: 'The dock has restored yesterday’s ledger. Nia has a valid permit, but a receipt for the same crate is already waiting to be replayed.',
+    clue: 'Compare the recovery ledger, unique delivery receipts, authorized courier and manifest rights.',
+    finish: 'One eligible crate changes hands exactly once. The sorter keeps read-only access and a retry leaves stock unchanged.',
+  },
+  {
+    name: 'Fogbound', topic: 'Releases + signing + canaries', rooms: [5, 7, 28, 30],
+    brief: 'A signed beacon update passes its lens test. A small trial begins missing flashes while the old lights stay steady.',
+    clue: 'Check origin, exact build identity, trial size and the missed-flash rates of both groups.',
+    finish: 'A bad trial stops safely. A verified replacement passes the same checks and restores the light.',
+  },
+]
+
+const plans = {
+  ring: {
+    name: 'A · Dispatch Ring · recommended',
+    copy: 'Explore either shore, then follow the ring to another district. Return to Dispatch for shared services and incidents as soon as the relevant rooms are restored.',
+    edges: [
+      ['harbor', 'yard'], ['yard', 'wind'], ['wind', 'signal'], ['signal', 'forge'], ['forge', 'dock'], ['dock', 'harbor'],
+      ['dispatch', 'yard'], ['dispatch', 'wind'], ['dispatch', 'dock'], ['dispatch', 'forge'],
+    ],
+  },
+  lines: {
+    name: 'B · Twin Lines · guided progression',
+    copy: 'Follow the upper line from networks to monitoring or the lower line from trust to recovery. Transfer at a rung for joint work. Easier to teach in order, with fewer ways around a hard lesson.',
+    edges: [
+      ['harbor', 'yard'], ['yard', 'wind'], ['signal', 'forge'], ['forge', 'dock'],
+      ['dispatch', 'yard'], ['dispatch', 'forge'], ['wind', 'dock'],
+    ],
+  },
+}
+const el = id => document.getElementById(id)
+const svg = el('network').namespaceURI
+const ids = Object.keys(sites)
+const number = n => String(n).padStart(2, '0')
+const tag = (kind, value, css) => {
+  const node = document.createElement(kind)
+  if (value) node.textContent = value
+  if (css) node.className = css
+  return node
+}
+const current = id => ['harbor', 'signal', 'dispatch'].includes(id)
+const district = room => ids.find(id => room >= sites[id].start && room < sites[id].start + 5)
+let design = 'ring', selected = 'dispatch', incident
+for (const id of ids) {
+  const node = sites[id]
+  const button = tag('button', '', current(id) ? 'site built' : 'site')
+  button.id = 'site-' + id
+  button.setAttribute('aria-label', node.name + (current(id) ? ' · playable' : ' · proposed'))
+  button.onclick = () => { selected = id; incident = undefined; render() }
+  const icon = tag('span', '', 'icon')
+  const drawing = document.createElementNS(svg, 'svg')
+  drawing.setAttribute('viewBox', '0 0 32 32')
+  drawing.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS(svg, 'path')
+  path.setAttribute('d', node.icon)
+  drawing.append(path)
+  icon.append(drawing)
+  button.append(icon, tag('span', node.name, 'tag'))
+  el('sites').append(button)
+}
+
+function drawNetwork() {
+  const links = el('network')
+  links.replaceChildren()
+  const participating = incident === undefined ? [] : [...new Set(drills[incident].rooms.map(district))]
+  for (const id of ids) {
+    const button = el('site-' + id)
+    const [x, y] = sites[id][design]
+    button.style.left = x + '%'
+    button.style.top = y + '%'
+    button.classList.toggle('related', participating.includes(id))
+    button.setAttribute('aria-pressed', String(id === selected))
+  }
+  const connect = (from, to, css) => {
+    const edge = document.createElementNS(svg, 'path')
+    const [x1, y1] = sites[from][design], [x2, y2] = sites[to][design]
+    const y = n => n - 3
+    edge.setAttribute('d', 'M ' + x1 + ' ' + y(y1) + ' L ' + x2 + ' ' + y(y2))
+    if (css) edge.setAttribute('class', css)
+    links.append(edge)
+  }
+  for (const [a, b] of plans[design].edges) connect(a, b)
+  connect('harbor', 'dispatch', 'built')
+  connect('signal', 'dispatch', 'built')
+  for (const id of participating) connect(id, 'dispatch', 'active')
+}
+
+function showIncident(index) {
+  selected = 'dispatch'
+  incident = index
+  render()
+  el('place').focus({ preventScroll: true })
+}
+
+function row(code, title, note, act) {
+  const item = tag('li')
+  const content = act ? tag('button') : item
+  if (act) {
+    item.className = 'incident'
+    content.onclick = act
+    item.append(content)
+  }
+  const info = tag('span')
+  info.append(tag('b', title), tag('small', note))
+  content.append(tag('span', code, 'number'), info)
+  el('cards').append(item)
+}
+
+function render() {
+  for (const id of Object.keys(plans)) el(id).setAttribute('aria-pressed', String(design === id))
+  el('series').textContent = plans[design].name
+  el('intent').textContent = plans[design].copy
+  drawNetwork()
+  const site = sites[selected]
+  const status = el('state')
+  const button = el('inspect')
+  el('cards').replaceChildren()
+  el('place').tabIndex = -1
+  el('place').textContent = site.name
+  el('scope').textContent = site.summary
+  status.classList.toggle('future', !current(selected) || incident !== undefined)
+  if (incident !== undefined) {
+    const drill = drills[incident]
+    status.textContent = 'Joint incident ' + number(incident + 1) + ' · proposed'
+    el('place').textContent = drill.name
+    el('scope').textContent = drill.brief
+    row('01', 'Bring together', drill.rooms.map(id => number(id) + ' ' + sites[district(id)].rooms[id - sites[district(id)].start][0]).join(' · '))
+    row('02', 'Evidence', drill.clue)
+    row('03', 'Success condition', drill.finish)
+    button.textContent = '← All joint incidents'
+    button.onclick = () => { incident = undefined; render(); el('place').focus({ preventScroll: true }) }
+  } else if (selected === 'dispatch') {
+    status.textContent = 'Live hub · proposed incidents'
+    drills.forEach((drill, index) => row(number(index + 1), drill.name, drill.topic, () => showIncident(index)))
+    button.textContent = 'Explore Signal House →'
+    button.onclick = () => { selected = 'signal'; render() }
+  } else {
+    status.textContent = (current(selected) ? 'Playable' : 'Proposed') + ' · Rooms ' + number(site.start) + '–' + number(site.start + 4)
+    site.rooms.forEach(([title, note], index) => row(number(site.start + index), title, note))
+    button.textContent = 'Joint incident · ' + drills[site.drill].name + ' →'
+    button.onclick = () => showIncident(site.drill)
+  }
+}
+
+for (const id of Object.keys(plans)) {
+  el(id).onclick = () => { design = id; render() }
+}
+render()
+</script>
+</body>
+</html>
