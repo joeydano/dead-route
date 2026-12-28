@@ -1,25 +1,23 @@
-import { DESK, HEIGHT, TARGETS, WIDTH, type Target } from './layout.ts'
-import { COMMAND_BYTES, type Snapshot } from './simulation.ts'
+import { HEIGHT, layouts, WIDTH, type Target } from './layout.ts'
+import { missions, numberOf } from './missions.ts'
+import { get, Panels } from './panels.ts'
+import { COMMAND_BYTES, type Equipment, type Snapshot, type Station } from './simulation.ts'
 
-const hints = [
-  'Compare the address on the rack with the controller address. Which one shares your /24?',
-  'Try pinging each device. Check which next hop ip route uses for remote traffic.',
-  'Use ip route replace default via 192.168.10.1, then check the controller again.',
-]
 const limit = 100
-const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const movement = new Set(['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'])
 
 type Actions = {
   stop: () => void
   command: (text: string) => Snapshot
-  replay: () => void
+  visit: (id: Station) => void
+  equipment: (item: Equipment) => Snapshot
 }
 
 export class Interface {
   private readonly events = new AbortController()
   private readonly terminal = get<HTMLDialogElement>('terminal')
-  private readonly ending = get<HTMLDialogElement>('ending')
+  private readonly panels: Panels
+  private station: Station = 1
   private readonly input = get<HTMLInputElement>('command')
   private readonly log = get('transcript')
   private readonly room = get('room')
@@ -38,6 +36,15 @@ export class Interface {
   constructor(actions: Actions) {
     this.actions = actions
     const options = { signal: this.events.signal }
+    this.panels = new Panels({
+      stop: () => this.stop(),
+      resume: () => (this.terminal.open ? this.input : this.room).focus({ preventScroll: true }),
+      visit: id => this.actions.visit(id),
+      patch: sensor => {
+        const result = this.actions.equipment(sensor ? 'sensor' : 'auxiliary')
+        this.showNotice('Patch board', result.text)
+      },
+    }, options.signal)
     window.addEventListener('keydown', e => this.keydown(e), options)
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()), options)
     window.addEventListener('blur', () => this.stop(), options)
@@ -55,13 +62,6 @@ export class Interface {
       event.preventDefault()
       this.closeTerminal()
     }, options)
-    this.ending.addEventListener('cancel', event => event.preventDefault(), options)
-    get('replay').addEventListener('click', () => {
-      this.ending.close()
-      this.reset()
-      this.actions.replay()
-      this.room.focus({ preventScroll: true })
-    }, options)
     const fullscreen = get<HTMLButtonElement>('fullscreen')
     fullscreen.hidden = !document.fullscreenEnabled
     fullscreen.addEventListener('click', async () => {
@@ -75,17 +75,25 @@ export class Interface {
     document.addEventListener('fullscreenchange', () => {
       fullscreen.setAttribute('aria-label', document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen')
     }, options)
-    this.reset()
   }
 
   ready() {
-    get<HTMLButtonElement>('hint').disabled = false
+    for (const id of ['hint', 'guide', 'map']) get<HTMLButtonElement>(id).disabled = false
     get('startup').hidden = true
   }
 
   dispose() { this.events.abort() }
 
-  private reset() {
+  enter(state: Snapshot) {
+    this.station = state.room
+    const mission = missions[state.room]
+    document.title = 'Dead Route · ' + mission.title
+    this.room.setAttribute('aria-label', mission.title)
+    get('stop-number').textContent = numberOf(state.room)
+    get('stop-name').textContent = mission.title
+    get('indicator').textContent = get('subject').textContent = mission.status[0]
+    get('device').textContent = mission.status[1]
+    get('host').textContent = mission.terminal
     this.stop()
     this.hintIndex = this.cursor = this.history.length = 0
     this.showingClue = false
@@ -93,7 +101,7 @@ export class Interface {
     this.notice.hidden = get('terminal-hint').hidden = true
     this.setTarget(undefined)
     this.log.replaceChildren()
-    this.append('The door shares this console’s network settings.\nTraffic to other networks uses the default gateway.', 'intro')
+    this.append(mission.intro, 'intro')
     this.append('Type help for available commands.', 'intro')
   }
 
@@ -112,8 +120,9 @@ export class Interface {
   }
 
   private keydown(e: KeyboardEvent) {
-    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || this.ending.open) return
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
     const key = e.key.toLowerCase()
+    if (!get('startup').hidden || this.panels.handle(e, key)) return
     if (this.terminal.open) {
       if (e.target === this.input && (key === 'arrowup' || key === 'arrowdown')) {
         e.preventDefault()
@@ -138,17 +147,18 @@ export class Interface {
 
   setTarget(target?: Target, yPosition = 0) {
     if (!this.notice.hidden) this.notice.classList.toggle('overhead', yPosition > 181)
-    const behindConsole = target === 'console' && yPosition < DESK[1] + 8
+    const fixtures = layouts[this.station].fixtures
+    const behindConsole = target === 'console' && yPosition < fixtures.console.bounds[1] + 8
     if (this.target === target && this.behindConsole === behindConsole) return
     if (this.showingClue) this.notice.hidden = true
     this.target = target
     this.behindConsole = behindConsole
     this.prompt.hidden = !target
     if (!target) return
-    const { x, y, label } = TARGETS[target]
+    const { x, y, label } = fixtures[target]
     this.prompt.querySelector('span')!.textContent = label
-    this.prompt.style.left = Math.min(88, x / WIDTH * 100) + '%'
-    this.prompt.style.top = ((behindConsole ? 54 : y) / HEIGHT * 100) + '%'
+    this.prompt.style.left = Math.max(12, Math.min(88, x / WIDTH * 100)) + '%'
+    this.prompt.style.top = (Math.max(16, behindConsole ? y - 36 : y) / HEIGHT * 100) + '%'
   }
 
   private inspect(target: Target) {
@@ -158,16 +168,19 @@ export class Interface {
       this.terminal.showModal()
       this.input.focus()
       this.log.scrollTop = this.log.scrollHeight
-    } else if (target === 'rack') {
-      this.showNotice('Router rack', 'LAN router · 192.168.10.1/24',
-        'On a /24, addresses with the same first three numbers are on the same network.')
+    } else if (target === 'rack' && this.station === 3) {
+      this.notice.hidden = true
+      this.panels.chooseInput()
+    } else if (target === 'rack' && this.station === 5) {
+      const result = this.actions.equipment('test')
+      this.showNotice(missions[5].rack[0], result.text, missions[5].rack[2])
     } else {
-      this.showNotice('Security door', 'Authorization offline · controller 192.168.20.15',
-        'Check the route to this address at the maintenance console.')
+      this.showNotice(...missions[this.station][target])
     }
   }
 
   private hint() {
+    const hints = missions[this.station].hints
     const index = this.hintIndex
     this.hintIndex = (index + 1) % hints.length
     const label = `Hint ${index + 1} / ${hints.length}`
@@ -228,20 +241,17 @@ export class Interface {
   }
 
   render(state: Snapshot) {
-    const station = get('station')
-    if (station.classList.contains('online') !== state.unlocked) {
-      station.classList.toggle('online', state.unlocked)
-      document.querySelectorAll('.signal').forEach(el => {
-        el.textContent = state.unlocked ? 'ONLINE' : 'OFFLINE'
-      })
-      get('objective').textContent = state.unlocked
-        ? 'Walk through the open security door'
-        : 'Restore contact with the door controller'
-    }
-    if (state.kind === 'won') {
-      this.stop()
-      this.notice.hidden = true
-      this.ending.showModal()
-    }
+    const mission = missions[state.room]
+    get('station').classList.toggle('online', state.unlocked)
+    const status = mission.status[state.unlocked ? 3 : 2]
+    document.querySelectorAll('.signal').forEach(el => {
+      if (el.textContent !== status) el.textContent = status
+    })
+    const exit = state.room === 1 ? 'Walk through the open security door'
+      : 'Walk through the ' + (layouts[state.room].west ? 'west' : 'east') + ' gate'
+    const objective = state.unlocked ? exit : mission.objective
+    if (get('objective').textContent !== objective) get('objective').textContent = objective
+    if (state.kind === 'won') this.notice.hidden = true
+    this.panels.update(state)
   }
 }

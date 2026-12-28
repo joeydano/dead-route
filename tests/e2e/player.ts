@@ -1,0 +1,76 @@
+import { expect, type Page } from '@playwright/test'
+import { PNG } from 'pngjs'
+
+export const initial = 'Restore contact with the door controller'
+
+// Advance actual keyboard input by simulated frame time. No game hooks or wall-clock sleeps.
+export async function walk(page: Page, key: string, ms: number) {
+  await page.keyboard.down(key)
+  await page.clock.runFor(ms)
+  await page.keyboard.up(key)
+  await page.clock.runFor(48)
+}
+
+export async function firstFrame(page: Page) {
+  // The network and WebAssembly compiler run outside the virtual clock.
+  // Step through startup until Phaser has actually drawn the room.
+  await expect.poll(async () => {
+    await page.clock.runFor(64)
+    return page.locator('#hint').isEnabled()
+  }, { intervals: [10, 20, 40, 80] }).toBe(true)
+  await page.clock.runFor(64)
+  await expect(page.locator('#startup')).toBeHidden()
+}
+
+export async function boot(page: Page) {
+  const epoch = new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({ time: epoch })
+  await page.clock.pauseAt(new Date(epoch.getTime() + 2000))
+  await page.goto('./')
+  await firstFrame(page)
+  await expect(page.locator('#objective')).toHaveText(initial)
+  await expect(page.locator('footer .signal')).toHaveText('OFFLINE')
+  await expect(page.locator('#controls')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#hint')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#canvas canvas')).toBeInViewport({ ratio: 1 })
+}
+
+export async function capture(page: Page) {
+  const rect = (await page.locator('#canvas canvas').boundingBox())!
+  return PNG.sync.read(await page.screenshot({ clip: rect }))
+}
+
+// Locate the orange hard hat from the rendered pixels, independent of internal coordinates.
+export async function position(page: Page) {
+  const { data, width, height } = await capture(page)
+  let left = width, right = 0, top = height
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i] !== 255 || data[i + 1] !== 138 || data[i + 2] !== 40) continue
+    const x = (i / 4) % width
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    top = Math.min(top, Math.floor(i / (4 * width)))
+  }
+  expect(left, 'Technician should be visible').toBeLessThan(right)
+  return { x: Math.round((right + left) * 248 / width), y: Math.round(top * 264 / height) + 28 }
+}
+
+export async function submit(page: Page, text: string) {
+  const field = page.getByRole('textbox', { name: 'Command' })
+  await expect(field).toBeFocused()
+  await field.fill(text)
+  await page.keyboard.press('Enter')
+  await expect(field).toHaveValue('')
+}
+
+export async function approachConsole(page: Page) {
+  await walk(page, 'd', 1872)
+  await walk(page, 'w', 704)
+  await expect(page.locator('#prompt')).toHaveText('E Use console')
+}
+
+export async function closeTerminal(page: Page) {
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#terminal')).toBeHidden()
+  await expect(page.locator('#room')).toBeFocused()
+}

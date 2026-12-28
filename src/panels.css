@@ -1,0 +1,80 @@
+/* Field notes, route chart and shift report. */
+dialog article { padding: 22px 26px 26px }
+dialog h3 { font-size: 27px; letter-spacing: -.8px; margin: 7px 0 10px; line-height: 1.2 }
+dialog p { line-height: 1.5; color: #cedae6 }
+dialog a { color: #97d6ff; font-size: 14px; text-underline-offset: 4px }
+dialog a:hover { color: #cdeaff }
+.actions, .reading, #references { display: flex; gap: 12px; align-items: center; flex-wrap: wrap }
+.actions { margin-top: 22px }
+#patch { width: min(475px, 94vw) }
+#patch button[aria-pressed="true"] { border-color: var(--mint) }
+#patch button[aria-pressed="true"]::after { content: '✓'; color: var(--mint) }
+#book article { background: linear-gradient(135deg, #112337, transparent 70%) }
+#book p + .eyebrow { margin-top: 22px }
+#book #model { color: #b1c4d3; font-size: 15px }
+#examples { list-style: none; margin: 10px 0 16px; padding: 0; border-block: 1px solid var(--line) }
+#examples li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: space-between;
+  font-size: 14px;
+  color: #c1d3e5;
+  padding: 8px 0;
+}
+#examples li + li { border-top: 1px solid #2a3745 }
+#examples code, #examples button { color: var(--mint); font: 500 14px var(--mono); white-space: nowrap }
+#examples button { min-height: 32px; padding-inline: 8px; background: #071820 }
+#examples button:hover { border-color: var(--mint) }
+#references { margin-top: 8px; gap: 10px 24px }
+#chart { width: min(728px, 94vw) }
+.chart-grid { display: grid; grid-template-columns: 44% 56% }
+.chart-grid > div:last-child { padding: 18px 22px }
+.chart-art { background: #0b1b31; border-right: 1px solid var(--line); display: flex; flex-direction: column }
+#coast { flex: 1; min-height: 215px; position: relative }
+#coast canvas { width: 100%; height: 100%; position: absolute; inset: 0; image-rendering: pixelated }
+.chart-info { padding: 20px 23px; border-top: 1px solid #30425a }
+.chart-info p { font-size: 15px; margin-top: 9px }
+#stops { display: grid; gap: 7px }
+#stops button { width: 100%; text-align: left; gap: 13px; justify-content: flex-start; padding: 10px 12px; min-height: 64px; font-size: 17px }
+#stops b { font: 500 12px var(--mono); color: var(--mint); margin-left: auto }
+#stops small { display: block; font-size: 14px; margin-top: 6px; font-weight: 500; color: #acc1d5 }
+#stops kbd { min-width: 30px; height: 30px }
+#stops button[aria-current=true] { background: #251f1a; border-color: #b47b43 }
+#stops button[aria-current=true] :is(b, kbd) { color: #ffbc73 }
+#stops button:hover { border-color: var(--amber) }
+#map-note { margin-top: 14px; color: #abbdd1; font-size: 14px }
+#route.one-way #router { width: 28% }
+#route.one-way li { width: 32% }
+#route.one-way li + li::before { content: '→'; left: -6% }
+#radio { margin: 14px 0 0; border-left: 2px solid #448387; padding: 2px 0 2px 14px; color: #99d9d1; line-height: 1.4; font-size: 15px }
+#radio::before { content: 'VHF  •  '; font: 500 12px var(--mono); letter-spacing: 1px; color: var(--mint) }
+.reading { gap: 10px 20px; margin-top: 16px }
+#review { color: #ffcb86; padding: 0; background: none; border: 0; min-height: 32px }
+#review:hover { color: var(--paper) }
+#ending .actions { margin-top: 18px; border-top: 1px solid #30444a; padding-top: 18px }
+@media (max-width: 700px) {
+  #examples li { align-items: start; flex-direction: column; gap: 4px }
+  #examples button, #examples code { font-size: min(3.45vw, 14px) }
+  dialog article { padding: 18px }
+  .actions { gap: 8px }
+  #ending .actions button { font-size: 14px; padding-inline: 10px }
+  #chart .chart-grid { grid-template-columns: 100% }
+  .chart-art { flex-direction: row; border-bottom: 1px solid var(--line); border-right: 0 }
+  #coast { flex: none; width: 28%; min-height: 110px }
+  .chart-info { padding: 12px; border: 0 }
+  .chart-info p, #map-note { font-size: 13px }
+  #stops button { min-height: 54px; font-size: 15px }
+  .chart-grid > div:last-child { padding: 14px }
+  #stops small { font-size: 12px }
+  nav { gap: 4px }
+}
+@media (max-width: 490px) {
+  h1 svg { width: 117px }
+  nav button { min-height: 32px; font-size: 13px }
+  #fullscreen { width: 32px }
+  #terminal .panel-foot { gap: 12px; padding-inline: 10px }
+  .panel-foot span:nth-child(2) { display: none }
+  #ending .primary { width: 100% }
+  #ending h2 { font-size: 30px }
+}

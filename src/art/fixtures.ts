@@ -46,8 +46,12 @@ export function consoleTexture(online: boolean) {
   return p.canvas
 }
 
-export function doorTexture(online: boolean) {
+export function doorTexture(online: boolean, west = false) {
   const p = new Pixels(120, 132)
+  if (west) {
+    p.ctx.translate(120, 0)
+    p.ctx.scale(-1, 1)
+  }
   const lamp = online ? '#65ffcb' : '#ff5944'
   const spill = online ? '#22fbd656' : '#ff32244a'
   // The passage is visible behind the retracting shutter.
@@ -75,7 +79,13 @@ export function doorTexture(online: boolean) {
   }
   p.panel(40, 13, 76, 30, '#23384b', '#52768a')
   p.panel(43, 16, 70, 21, '#142638', '#374b66')
-  p.label(55, 21, 'EXIT >', '#d3d6cb', 2)
+  p.ctx.save()
+  if (west) {
+    p.ctx.translate(156, 0)
+    p.ctx.scale(-1, 1)
+  }
+  p.label(55, 21, west ? '< EXIT' : 'EXIT >', '#d3d6cb', 2)
+  p.ctx.restore()
   p.rect(46, 38, 64, 2, lamp)
   p.glow(78, 42, 48, 11, spill)
   p.panel(61, 6, 33, 9, '#172235', '#495567')

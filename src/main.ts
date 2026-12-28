@@ -1,4 +1,5 @@
 import './style.css'
+import './panels.css'
 import Phaser from 'phaser'
 import { HEIGHT, WIDTH } from './layout.ts'
 import { RelayRoom } from './room.ts'

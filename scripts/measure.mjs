@@ -77,7 +77,7 @@ async function play(page, signal) {
       finally { await page.keyboard.up('d') }
       if (signal.aborted) break
       wins++
-      await page.keyboard.press('Enter')
+      await page.keyboard.press('r')
     }
   } catch (error) {
     if (error.name !== 'AbortError') throw error

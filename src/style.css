@@ -1,5 +1,12 @@
-@import "@fontsource-variable/space-grotesk";
 @import "@fontsource/ibm-plex-mono/latin-500.css";
+
+@font-face {
+  font-family: "Space Grotesk Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2");
+}
 
 :root {
   color-scheme: dark;
@@ -37,7 +44,7 @@ header, footer, nav, button, #controls, #controls span, .eyebrow, .panel-head, .
   display: flex;
   align-items: center;
 }
-header { gap: clamp(18px, 3vw, 46px); padding: 0 0 23px }
+header { gap: 20px; padding: 0 0 23px }
 h1, h2, p { margin: 0 }
 h1 svg { display: block; width: 180px; height: 21px }
 .subtitle, .eyebrow, .signal, .link-status, kbd, .panel-foot, .console-info, #terminal-hint {
@@ -46,7 +53,10 @@ h1 svg { display: block; width: 180px; height: 21px }
 .subtitle { margin-top: 7px; color: var(--muted); letter-spacing: 1.1px; font-size: 11px }
 .subtitle b { color: var(--amber); font-weight: 500 }
 .subtitle span { color: #52677a }
-.mission { padding-left: 26px; border-left: 1px solid var(--line) }
+#stop-name { color: var(--muted); text-transform: uppercase }
+.brand { flex: none }
+#host { font-weight: 500 }
+.mission { padding-left: 20px; border-left: 1px solid var(--line) }
 .eyebrow {
   gap: 9px;
   color: var(--amber);
@@ -57,7 +67,9 @@ h1 svg { display: block; width: 180px; height: 21px }
 }
 .diamond { display: inline-block; width: 8px; height: 8px; border: 2px solid; transform: rotate(45deg); margin-left: 2px }
 #objective { margin-top: 4px; font-size: 17px; font-weight: 600 }
-nav { margin-left: auto; gap: 10px }
+nav { margin-left: auto; gap: 8px }
+nav button { gap: 6px; padding-inline: 9px }
+nav .icon { color: #a6cde0 }
 button {
   justify-content: center;
   gap: 9px;
@@ -230,8 +242,8 @@ dialog::backdrop { background: #010712ac }
 .panel-foot button { font-size: 14px; color: #ffd091 }
 .panel-head button:hover, .panel-foot button:hover { color: #fff }
 #ending {
-  width: min(618px, 92vw);
-  padding: 34px 36px;
+  width: min(646px, 94vw);
+  padding: 26px 32px;
   border-top: 3px solid var(--mint);
   background: linear-gradient(135deg,#10272c,#0e1924 58%);
 }
@@ -264,11 +276,11 @@ dialog::backdrop { background: #010712ac }
   font: 24px/1 sans-serif;
 }
 #route #router::before { left: -12% }
-#replay { margin-top: 26px; background: var(--mint); color: #08251f; padding: 0 20px; min-height: 44px }
-#replay:hover { background: #adffdf }
-#replay:focus-visible { outline-color: var(--mint) }
+.primary { margin-left: auto; background: var(--mint); color: #08251f; padding: 0 20px; min-height: 44px }
+.primary:hover { background: #adffdf }
+.primary:focus-visible { outline-color: var(--mint) }
 #replay span { font: 20px var(--mono) }
-@media (max-width: 910px), (max-height: 590px) {
+@media (max-width: 1000px), (max-height: 662px) {
   header { gap: 16px; padding-bottom: 14px }
   h1 svg { width: 138px }
   .subtitle { font-size: 9px; letter-spacing: .4px }
@@ -279,6 +291,10 @@ dialog::backdrop { background: #010712ac }
   footer { padding-top: 14px }
   #controls kbd:nth-child(4) { margin-right: 5px }
   .panel-head, .panel-foot, .console-info { padding-block: 6px }
+}
+@media (max-width: 830px) {
+  nav .icon:not(#fullscreen .icon) { display: none }
+  nav button { padding-inline: 8px }
 }
 @media (max-width: 680px) {
   header, footer { flex-wrap: wrap; gap: 10px }
