@@ -1,20 +1,67 @@
-# Dead Route · Night shift
+# Dead Route
 
-A storm has cut the station in two. The relief ferry *Meridian* is waiting offshore. The clinic across the inlet needs crate 17. Walk through ten pixel-art rooms, diagnose each fault and bring the station back online. Take as long as you like.
+A storm has cut the station in two. The relief ferry *Meridian* is waiting offshore, and the clinic across the inlet needs crate 17. Your first problem is a locked door. The router answers, but the door controller stays silent.
 
-**To play the new security route**, start the game, press **M** and then **6**. At Signal House you’ll seal a roster, verify an order, establish an SSH session, repair a certificate chain and clear a courier for pickup.
+**Dead Route is a browser RPG about keeping a station running.** Explore ten pixel-art rooms, read the equipment labels and try repairs in a simulated console. Blood runs the simulation in WebAssembly. Phaser handles movement, collisions and rendering.
 
-![The technician on Mast Ridge, with an independent radio on the left and the mast above a mountain inlet.](docs/mast-08.png)
+[Play locally](#play-locally) · [Controls](#controls) · [Stations](#stations) · [Build and verify](#build-and-verify) · [GitHub Pages](#github-pages)
+
+![The technician on Mast Ridge, with a radio to the left and a dish above a moonlit inlet.](docs/mast-08.png)
+
+## Play locally
+
+Use a desktop browser and keyboard. In a prepared checkout, run `npm run dev` and open [Dead Route on port 5173](http://127.0.0.1:5173/dead-route/). If the port is busy, use the address Vite prints. Stop the server with Ctrl+C.
+
+### First checkout
+
+Use Node.js 24 (see [`.nvmrc`](.nvmrc)), npm, Bash, Clang 16+ and `wasm-ld`. The [setup script](scripts/setup-tools.sh) uses curl to download Blood 0.0.25 and its matching standard library. It verifies the archive checksum before extracting the tools into `.tools/`. Run these commands from the repository root.
+
+```sh
+npm ci
+bash scripts/setup-tools.sh
+npm run dev
+```
+
+- On **Fedora 45 x86-64**, use `bash scripts/setup-tools.sh --fedora-llvm` in place of the second command if you need Clang and LLD locally. This needs matching system `llvm-libs`, `dnf download`, `rpmkeys`, `rpm2cpio` and `cpio`.
+- Skip the setup script if Blood 0.0.25 with its standard library, Clang and `wasm-ld` are already on `PATH`. Keep the Blood cache outside the repository.
+- The script has checksums for Linux x86-64, Linux ARM64 and Apple silicon. We tested on Fedora 45 x86-64 with Node 24.21.0, npm 11.19.0, Clang and LLD 23.1.8.
+
+### Start a shift
+
+1. Walk north to the router rack and press **E**. Compare its label with the controller address on the east door.
+2. Stand by the central desk and press **E**. Type `help`, then try `ip addr` and `ip route`. Use **Field guide** for an explanation or **Hint** for a nudge.
+3. Use the clues to correct the route. When the controller comes online, close the console and walk through the gate. Crossing it records the repair.
+
+For the security route, press **M** then **6** to go directly to Signal House. You can tackle the rooms in any order. Travel or replay starts a fresh attempt in the chosen room and keeps completed crossings and calls. **Reloading starts a new shift.**
+
+Console commands run locally in the simulation. They never open a shell or contact a host. All accounts, keys and certificates are fictional. Never enter real credentials. The guide works offline once loaded. Its optional reading links open external documentation in a new tab.
+
+## Controls
+
+| Action | Keys and controls |
+| --- | --- |
+| Walk | WASD or arrow keys |
+| Inspect equipment or open a console | **E** near a marked object |
+| Run a command | **Enter** to submit, **↑** and **↓** for history |
+| Close a panel or dismiss a clue | **Esc** closes one layer at a time. The guide returns to your draft, then the console returns to the room. |
+| Get help | **H** for a hint, **G** for the guide. In the console use the buttons so you can type normally. Select a guide example to fill an empty prompt. |
+| Travel | **M** for the map, then **1–9** or **0** for room 10. Use **←** and **→** to change views. |
+| Trace a service | In Dispatch, hover or focus a row to see its two rooms. Select it to reach a missing room or take a call. |
+| Use equipment | **E** at the board or reader, then **1** or **2**. At the lens bench, mail tube or mast radio, press **E** to use it directly. |
+| After crossing | **Enter** follows the suggested route, **M** opens the map, **G** opens the guide and **R** replays. The debrief stays open until you choose where to go. |
+| Take a radio call | **C** on an eligible debrief or select an online service at Dispatch. Answer with **1**, **2** or **3**. |
+
+The game honors reduced motion. In fullscreen your browser may use the first **Esc** to exit fullscreen. Use **Close** to keep playing in fullscreen, or press **Esc** again if the console is still open.
 
 ## Restore both shores
 
-Each repair opens a gate. Walk through it to light that room on the map. Finish **Harbor** to bring the ferry alongside. Finish **Signal House** to clear the clinic’s secure line and courier. At **Dispatch**, each pair of rooms powers a shared service. Restore all five services to send the tram across the inlet.
+Finish **Harbor** to bring *Meridian* alongside. Finish **Signal House** to establish a secure line and clear the courier. Each pair of crossings powers a service at **Dispatch**. Restore all five services to send the clinic tram across the inlet.
 
-![The station map shows Harbor restored and the five Signal House rooms available on the opposite shore.](docs/station-map.png)
+![Harbor restored with five rooms waiting at Signal House across the inlet.](docs/station-map.png)
 
-Follow the suggested route or go straight to the other room in a pair. For example, 02 and 09 bring tide reports online. Take the [optional radio call](docs/radio-call.png) to help the clinic understand why a working connection still reached the wrong service. You can retry any call, review it later or skip it.
+Try pairing 02 and 09. They restore tide reports and unlock an [optional radio call](docs/radio-call.png) about a working connection to the wrong service. You can retry, review or skip any call.
 
-See [the station atlas](docs/STATION_PLAN.md) for two possible layouts, twenty proposed rooms and five ideas for shared incidents. With this checkout, open [the interactive atlas](docs/station-atlas.html) directly in a browser. It works offline and stays separate from the playable game.
+The [station plan](docs/STATION_PLAN.md) compares two larger maps, twenty proposed rooms and five shared incidents. To explore the interactive atlas, open [`docs/station-atlas.html`](docs/station-atlas.html) from a local checkout. It works offline and is separate from the game.
 
 ## Stations
 
@@ -34,59 +81,18 @@ See [the station atlas](docs/STATION_PLAN.md) for two possible layouts, twenty p
 | 09 | [Chain of Light](docs/clock-09.png) | Why a TLS client checks the DNS name, time, usage and trust path |
 | 10 | [Shift Change](docs/tram-10.png) | How authentication factors, a session and a limited permit fit together |
 
-## Play locally
-
-In this prepared checkout, run `npm run dev` and open [the relay station](http://127.0.0.1:5173/dead-route/). If the port is busy, use the URL Vite prints. Stop the server with Ctrl+C.
-
-| Action | Controls |
-| --- | --- |
-| Walk | WASD or arrow keys |
-| Inspect equipment or open the console | E near a marked object |
-| See a hint | H in the room or the Hint button in either view |
-| Use the terminal | Type `help`, press Enter to submit, use ↑ and ↓ for history |
-| Read a field guide | G in the room or debrief, or Field guide in the terminal. Select a diagnostic to fill an empty prompt |
-| Choose a station | M opens the map. Use 1–9 or 0 for room 10. Select a pin or a room to travel |
-| Trace a shared service | Use ← or → to change views. In Dispatch, hover or focus a row to see the pair. Select it to travel to a missing room or answer a call |
-| Connect a pump input | Press E at the board, then 1 for A or 2 for B |
-| Test a staged release | Press E at the lens bench |
-| Load a sealed copy or collect a host record | E at the mail tube or mast radio |
-| Meet the courier | E at the reader, then choose 1 or 2 |
-| Close the top panel or dismiss a clue | Escape |
-| After crossing | Enter follows the suggested route. Choose the partner button to cross the inlet. R replays the room |
-| Take an available call | C on the debrief or select an online service in Dispatch. Answer with 1, 2 or 3 |
-
-Use a desktop keyboard. The game honors reduced motion. You start in the relay and can practice in any order. Switching or replaying resets the active room. **Reloading starts a new shift**, clearing this tab’s crossing and call records.
-
-Blood runs the console, equipment and switchboard locally in WebAssembly. All keys, sessions and certificates are simulated. Never enter real credentials. No command contacts a host, changes a real permission or deploys software. The field guide works offline once loaded. Optional reading links open external documentation in a new tab.
-
-## Fresh checkout
-
-Use Node 24.21.0 (`.nvmrc`, tested with npm 11.19.0). The build needs Blood 0.0.25 with its matching standard library, Clang and wasm-ld. Tested on Fedora 45 x86-64 with Clang and LLD 23.1.8.
-
-For Fedora 45 x86-64 with compatible system `llvm-libs`, `dnf download`, `rpmkeys`, `rpm2cpio` and `cpio` available, run
-
-```sh
-npm ci
-bash scripts/setup-tools.sh --fedora-llvm
-npm run dev
-```
-
-The setup script extracts tools into `.tools/` without installing system packages. If Clang and wasm-ld are already on PATH, use `bash scripts/setup-tools.sh` without the Fedora option. Skip the script when all three tools are already on PATH at the required versions.
-
-The lockfile pins Phaser 4.3.0, TypeScript 7.1.2, Vite 8.4.6, Playwright 1.66.1 and the local fonts. For browser tests and measurements, run `npm run setup:browsers` after `npm ci`. This puts Chromium and Firefox inside `node_modules`.
-
-The setup script has release checksums for Linux x86-64, Linux ARM64 and Apple silicon. Only the Fedora path has been exercised here. Keep the Blood cache in a writable directory outside the repository. The game needs only a static web server and a modern browser once built.
-
 ## Build and verify
 
-Both `dev` and `build` compile current Blood sources first. After editing a `.blood` file with the development server running, run `npm run build:wasm` in a second terminal and reload the page. TypeScript and CSS use Vite's normal refresh loop.
+Both `npm run dev` and `npm run build` compile Blood first. After changing a `.blood` file during development, run `npm run build:wasm` in a second terminal and reload. Vite refreshes TypeScript and CSS automatically.
 
 ```sh
 npm run build
 npm run preview
 ```
 
-Open [the production preview](http://127.0.0.1:4173/dead-route/). Serve the contents of `dist/` under `/dead-route/` over HTTP. Opening the HTML directly from disk cannot load the game module.
+Open the [production preview](http://127.0.0.1:4173/dead-route/). The static site is in `dist/`. Serve it over HTTP at `/dead-route/` so the browser can fetch `game.wasm`. Opening the game HTML directly from disk will fail.
+
+The [lockfile](package-lock.json) pins Phaser 4.3.0, TypeScript 7.1.2, Vite 8.4.6, Playwright 1.66.1 and the local fonts. For browser tests and measurements, run `npm run setup:browsers` after `npm ci`. This installs Chromium and Firefox inside `node_modules`.
 
 | Command from the repository root | What it checks |
 | --- | --- |
@@ -102,9 +108,22 @@ Open [the production preview](http://127.0.0.1:4173/dead-route/). Serve the cont
 | `npm run perf -- --headed --harbor` | Measures the first five rooms through the arrival of the ferry |
 | `npm run perf -- --headed --station` | Measures all ten rooms, one radio call and the tram crossing, reporting each room separately |
 
-- [Architecture and data flow](docs/ARCHITECTURE.md) includes how to refresh the local Blood-aware Floorplan.
-- [Blood implementation notes](docs/BLOOD_NOTES.md) include the pinned skill, verified conventions, compiler commands and memory layout.
-- [Acceptance results and performance](docs/VERIFICATION.md) include the remaining first-time playtest and known limitations.
+## GitHub Pages
+
+**Proposed first release** · Publish manually from `main` so routine pushes stay separate from releases. The default project address would be `https://joeydano.github.io/dead-route/`. The [Vite base](vite.config.ts) already matches the [project path](https://vite.dev/guide/static-deploy.html#github-pages). The repository currently has no deployment workflow.
+
+1. Choose **GitHub Actions** under **Settings → Pages → Build and deployment**. Treat the resulting site as public. See [GitHub’s publishing options](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+2. Add a [manual workflow](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) with only `workflow_dispatch` on the default branch. Use Node from `.nvmrc`, Clang and LLD. Run `npm ci`, `bash scripts/setup-tools.sh` and [install the browsers](https://playwright.dev/docs/ci) with `PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install --with-deps chromium firefox`.
+3. Run `npm run blood -- check`, `npm run blood -- lint`, `npm test` and `npm run test:e2e`. The last command builds and exercises the production site.
+4. Upload only the tested `dist/` as the [Pages artifact](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages). Give only the deployment job `pages: write` and `id-token: write`. Restrict the `github-pages` environment to `main`. Keep the compiler, source tree, planning atlas and test traces out of the artifact.
+5. After publication, check the relay in a fresh tab, open the console, run `help`, close it with **Esc** and use **M → 6**. Confirm that the WebAssembly module, artwork and fonts load under `/dead-route/`.
+
+## Project notes
+
+- [Architecture and data flow](docs/ARCHITECTURE.md) covers keyboard focus, the simulation and the optional local Floorplan.
+- [Blood implementation notes](docs/BLOOD_NOTES.md) record compiler conventions, the export contract and memory layout.
+- [Acceptance results and performance](docs/VERIFICATION.md) include tested browsers, known limits and the remaining first-time playtest.
+- Dead Route uses the [MIT license](LICENSE). The build includes [notices](public/NOTICE.txt) and Vite’s generated `licenses.md`.
 
 <details>
 <summary>Spoilers · First repair and all ten walkthroughs</summary>

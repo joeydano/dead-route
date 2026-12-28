@@ -1,6 +1,6 @@
 # Both shores · verification
 
-Tested 28 December 2026 UTC on the local production game under `/dead-route/`. The runtime revision is `9f6bd2d`. See [the README](../README.md) for repeatable commands and [the mission guide](MISSIONS.md) for the intended repairs.
+Tested 28 December 2026 UTC on the local production game under `/dead-route/`. The browser and simulation checks cover runtime revision `e972f92`. See [the README](../README.md) for repeatable commands and [the mission guide](MISSIONS.md) for the intended repairs.
 
 ## Original relay acceptance
 
@@ -10,10 +10,10 @@ Both columns use Chromium 161.0.8219.4. The smaller viewport has reduced motion 
 | --- | --- | --- | --- |
 | R1 | Direct spawn, objective, controls, both movement schemes, normalized diagonals, solid boundaries and focus loss | Pass | Pass |
 | R2 | Rack and door clues show their exact addresses. The console identifies the controller. The player can approach from either side of the desk. | Pass | Pass |
-| R3 | E focuses the terminal. Typing leaves the player still. Enter, Escape, history and focus restoration work. | Pass | Pass |
+| R3 | E focuses the console. Typing leaves the player still. Enter submits. Escape closes one layer at a time. Drafts, history and focus survive. | Pass | Pass |
 | R4 | Six command forms, whitespace, valid unused gateway, failed edits, input budget, literal markup, clear and bounded scrollback | Pass | Pass |
 | R5 | The controller becomes reachable without a ping. An unused gateway relocks the shutter and blocks passage. The graphics match the lock. | Pass | Pass |
-| R6 | The open threshold triggers the debrief. Keyboard replay and reload restore the fault, position, controls, history and hints. | Pass | Pass |
+| R6 | Crossing shows the debrief. Repeated Escape leaves its controls available. Keyboard replay and reload reset the attempt. | Pass | Pass |
 | R7 | Three hints in order across the room and terminal, visible status and controls, reduced-motion equivalents | Pass | Pass |
 
 ## Campaign acceptance
@@ -36,13 +36,25 @@ Both columns use Chromium 161.0.8219.4. The smaller viewport has reduced motion 
 | Guide and hints | Read examples, preserve an existing draft, fill an empty prompt without submitting, see three ordered hints and inspect the external link attributes. Opening the guide causes no request. |
 | Rendering | Each station has a distinct image. With reduced motion enabled, idle frames stay identical. Switching away and returning restores the first station’s image and initial hint. |
 
-**42 of 42 standard checks and 60 of 60 extended checks passed.** The standard suite uses twenty Chromium cases per viewport and two Firefox smoke cases. Firefox 162.0.1 at 1280 × 720 plays the full journey and the separate repair, relock, replay and reload loop. The extended run uses all twenty cases in Firefox, Chromium with WebGL disabled and Chromium at 125% display scaling. The game exposes no test controls. The tests use keyboard events, visible output and rendered pixels.
+**49 of 49 standard checks and 69 of 69 extended checks passed.** The standard suite runs 23 Chromium cases per viewport and three Firefox smoke cases. Firefox 162.0.1 at 1280 × 720 plays the full journey, the repair and replay loop, and the nested console and guide case. The extended suite runs all 23 cases in Firefox, Chromium with WebGL disabled and Chromium at 125% display scaling. The tests use keyboard events, visible output, browser events and rendered pixels.
 
-The full journey checks page errors and requests outside the preview. The relay case also checks failed assets and requests triggered by commands. Two negative tests intentionally simulate a missing module and a successful HTTP response containing HTML. Both leave a readable error in place of the room.
+The [Escape regression](../tests/e2e/room.spec.ts) checks that the guide, console and map leave the browser’s close requests uncanceled. Closing the guide restores the draft. Closing the console restores movement. Escape in an idle room leaves focus alone. In the fullscreen test Chromium closed the console, while Firefox left fullscreen first and kept the draft available for the next keypress.
+
+The full journey checks page errors and requests outside the preview. The relay case also checks failed assets and requests triggered by commands. A missing module, an HTML fallback and an interrupted download each leave a readable error. The interrupted download test also verifies recovery on reload.
 
 The [atlas check](../tests/e2e/atlas.spec.ts) reads the real switchboard, turns the browser offline and opens the design document directly from disk. It compares the playable rooms and service pairs, checks the six district rosters and traces High Water across both layouts. At 320, 390, 1024 and 1440 pixels wide the district controls do not overlap and the page has no horizontal overflow. The game itself still targets a desktop keyboard.
 
 During development Firefox once presented the previous walking frame after a key release. Two screenshots taken without advancing the game clock showed helmet positions two logical pixels apart. The position helper now waits for consecutive equal samples before comparing them. The original equality check passed ten consecutive focused Firefox runs.
+
+## Static hosting rehearsal
+
+Built a separate copy from tracked files with a clean npm install, cached packages, the checksum-verified Blood archive and the same Clang and LLD. All 11 output files matched the working build byte for byte. The directory totaled 1,732,579 bytes before compression and included the project and dependency notices.
+
+Served only those files in a `dead-route/` directory using a plain HTTP server on loopback. All nine smoke runs passed across the two Chromium viewports and Firefox, including three trips through all ten rooms. The overview, map and console were usable under the repository prefix.
+
+In a separate local test, both browsers first cached an obsolete response for `game.wasm` with an hour of freshness remaining. An ordinary fetch reused it. The game requested validation, received the new module with HTTP 200 and started successfully. The next visit received HTTP 304 and reused the current bytes.
+
+These checks cover local files and browser behavior. The [Pages proposal](../README.md#github-pages) still needs a hosted runner and a live-site check once publication is approved.
 
 ## Simulation and browser link
 
@@ -55,6 +67,8 @@ During development Firefox once presented the previous walking frame after a key
 - Strict TypeScript and the installed dependency tree passed. The project-local Blood checksum, Fedora package signatures and a clean install from the npm lockfile were verified during setup.
 
 ## Foreground performance
+
+These measurements are the ten-room baseline at `9f6bd2d`, before the Escape and static hosting changes. They describe local play on the machine below. A hosted site will have different network costs.
 
 Run `npm run perf -- --headed` for the original relay loop. Add `--harbor` to visit rooms 01–05 or `--station` to visit all ten. Keep Chromium focused. Each command builds the game, starts a loopback preview and disables the cache in three fresh contexts. Startup runs from navigation start to the first Phaser post-render event with movement installed. Transfer sums browser Resource Timing entries, including the browser’s header allowance, under the preview server’s compression.
 
