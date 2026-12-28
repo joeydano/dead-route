@@ -23,30 +23,39 @@ function marker() {
   return p.canvas
 }
 
+// These canvases are immutable. A normal texture keeps the source for the
+// Canvas renderer and context recovery without copying the whole sheet into
+// an editable CanvasTexture pixel buffer.
+function upload(scene: Phaser.Scene, key: string, canvas: HTMLCanvasElement) {
+  const texture = scene.textures.create(key, canvas)
+  if (!texture) throw Error('Duplicate texture ' + key)
+  texture.add('__BASE', 0, 0, 0, canvas.width, canvas.height)
+  return texture
+}
+
 function textures(scene: Phaser.Scene) {
-  const textures = scene.textures
-  const rain = textures.addCanvas('rain', rainSheet())!
+  const rain = upload(scene, 'rain', rainSheet())
   for (const [i, name] of drops.entries()) {
     rain.add(name, 0, 0, i * RAIN.height, RAIN.width, RAIN.height)
   }
-  textures.addCanvas('console', consoleTexture(false))
-  textures.addCanvas('console-on', consoleTexture(true))
-  textures.addCanvas('gate', doorTexture(false))
-  textures.addCanvas('gate-on', doorTexture(true))
-  textures.addCanvas('west', doorTexture(false, true))
-  textures.addCanvas('west-on', doorTexture(true, true))
-  textures.addCanvas('shutter', shutterTexture())
-  textures.addCanvas('marker', marker())
+  upload(scene, 'console', consoleTexture(false))
+  upload(scene, 'console-on', consoleTexture(true))
+  upload(scene, 'gate', doorTexture(false))
+  upload(scene, 'gate-on', doorTexture(true))
+  upload(scene, 'west', doorTexture(false, true))
+  upload(scene, 'west-on', doorTexture(true, true))
+  upload(scene, 'shutter', shutterTexture())
+  upload(scene, 'marker', marker())
   const shadow = new Pixels(32, 12)
   shadow.glow(16, 6, 16, 6, '#010715f5')
   shadow.rect(8, 5, 16, 3, '#02091892')
-  textures.addCanvas('shadow', shadow.canvas)
+  upload(scene, 'shadow', shadow.canvas)
   const led = new Pixels(18, 18)
   led.glow(9, 9, 9, 9, '#0cfed6ac')
   led.rect(7, 8, 4, 2, '#b6ffea')
-  textures.addCanvas('led', led.canvas)
+  upload(scene, 'led', led.canvas)
 
-  const sheet = textures.addCanvas('tech', technicianSheet())!
+  const sheet = upload(scene, 'tech', technicianSheet())
   for (const [row, dir] of FACING.entries()) {
     for (let col = 0; col < 3; col++) {
       sheet.add(dir + col, 0, col * FRAME_W, row * FRAME_H, FRAME_W, FRAME_H)
@@ -103,11 +112,16 @@ export class Scenery {
 
   private build(id: Station) {
     const { ground, strips } = harbor(id)
-    this.scene.textures.addCanvas('room' + id, ground)
+    upload(this.scene, 'room' + id, ground)
+    const sheets = new Map<HTMLCanvasElement, string>()
     const details = strips.map(({ x, y, width, height, count, sheet, frame }, index) => {
-      const key = `room${id}-${index}`
-      const texture = this.scene.textures.addCanvas(key, sheet)!
-      for (let j = 0; j < count; j++) texture.add(j, 0, 0, j * height, width, height)
+      let key = sheets.get(sheet)
+      if (!key) {
+        key = `room${id}-${index}`
+        sheets.set(sheet, key)
+        const texture = upload(this.scene, key, sheet)
+        for (let j = 0; j < count; j++) texture.add(j, 0, 0, j * height, width, height)
+      }
       const sprite = this.scene.add.image(x, y, key, 0).setOrigin(0).setDepth(-1)
       return { sprite, frame, index: 0 }
     })

@@ -58,8 +58,9 @@ function gallery(p: Pixels) {
   p.shade(0, 0, WIDTH, 16, '#020517a7', '#07121c00')
 }
 
-function impeller(x: number, reverse: boolean) {
-  return strip(x - 28, 20, 57, 57, 12, (p, i) => {
+function impellers() {
+  // All three rotors share a sheet. The middle one turns in reverse.
+  const rotor = strip(67, 20, 57, 57, 12, (p, i) => {
     for (const [r, color] of [
       [28, '#0c1422'], [27, '#82714e'], [26, '#c68546'], [24, '#734127'],
       [23, '#3c3634'], [22, INK], [20, '#14292f'], [16, '#132023'],
@@ -71,7 +72,7 @@ function impeller(x: number, reverse: boolean) {
       p.rect(u, v, 2, 1, '#f8c076')
     }
     for (let n = 0; n < 6; n++) {
-      const a = n * Math.PI / 3 + i * (reverse ? -1 : 1) * Math.PI / 36
+      const a = n * Math.PI / 3 + i * Math.PI / 36
       const u = Math.round(26 + 17 * Math.cos(a)), v = Math.round(26 + 17 * Math.sin(a))
       p.line([[26, 26], [u, v]], '#774128', 5)
       p.line([[26, 26], [u, v]], '#c97c40', 3)
@@ -83,6 +84,8 @@ function impeller(x: number, reverse: boolean) {
     p.rect(26, 25, 4, 4, '#b4bb87')
     p.glow(28, 7, 26, 15, '#b3fca42d')
   }, t => Math.floor(t / 110) % 12)
+  return [rotor, { ...rotor, x: 133, frame: (t: number) => (12 - Math.floor(t / 110) % 12) % 12 },
+    { ...rotor, x: 223 }]
 }
 
 function trench(p: Pixels, x: number, y: number, w: number, h: number) {
@@ -174,6 +177,6 @@ export function pumpGallery(): SetPiece {
   rail(p, 3)
   return { ground: p.canvas, strips: [
     upper, lower, board, pilot(372, false), pilot(406, true),
-    impeller(95, false), impeller(161, true), impeller(251, false),
+    ...impellers(),
   ] }
 }

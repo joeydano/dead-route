@@ -29,12 +29,13 @@ export class Pixels {
   }
 
   line(points: readonly Point[], color: string, size = 1) {
+    this.ctx.fillStyle = color
     let [x, y] = points[0]!
     for (const [u, v] of points.slice(1)) {
       const n = Math.max(Math.abs(u - x), Math.abs(v - y))
       for (let j = 0; j <= n; j++) {
         const t = j / (n || 1)
-        this.rect(x + (u - x) * t, y + (v - y) * t, size, size, color)
+        this.ctx.fillRect(Math.round(x + (u - x) * t), Math.round(y + (v - y) * t), size, size)
       }
       x = u
       y = v
@@ -42,9 +43,10 @@ export class Pixels {
   }
 
   oval(x: number, y: number, rx: number, ry: number, color: Paint) {
+    this.ctx.fillStyle = color
     for (let dy = -ry; dy <= ry; dy++) {
       const dx = Math.round(rx * Math.sqrt(1 - (dy / ry) ** 2))
-      this.rect(x - dx, y + dy, dx * 2 + 1, 1, color)
+      this.ctx.fillRect(Math.round(x - dx), Math.round(y + dy), dx * 2 + 1, 1)
     }
   }
 

@@ -119,6 +119,15 @@ function lantern(p: Pixels) {
 }
 
 function beam() {
+  const lens = new Pixels(118, 81)
+  lens.glow(56, 40, 57, 42, '#ff9033d9')
+  lens.glow(56, 40, 39, 33, '#fff55cba')
+  for (let r = 23; r > 7; r -= 5) {
+    lens.oval(56, 40, r, r - 1, '#fff7a169')
+    lens.oval(56, 40, r - 2, r - 3, '#fc9f212b')
+  }
+  lens.oval(56, 40, 9, 9, '#fffdea')
+  lens.rect(21, 39, 97, 1, '#fff9c3c2')
   return strip(107, 26, 365, 81, 16, (q, i) => {
     if (!i) return
     const a = (i - 1) * 2 * Math.PI / 15
@@ -127,21 +136,17 @@ function beam() {
     cast.addColorStop(0, '#fffdd6ea')
     cast.addColorStop(0.48, '#ffe19999')
     cast.addColorStop(1, '#ffefa300')
-    for (let x = 56; x < 358; x++) {
-      const y = Math.round(40 + (x - 56) * Math.sin(a) * 0.06)
-      const r = Math.round(5 + (x - 56) * spread)
-      q.rect(x, y - r, 1, 2 * r, cast)
-      q.rect(x, y - r, 1, 1, '#ffefbb49')
-      q.rect(x, y + r, 1, 1, '#ffebbe3e')
+    // Draw each band with one paint, keeping all edges on pixel boundaries.
+    const slope = Math.sin(a) * 0.06
+    for (const band of [0, -1, 1]) {
+      q.ctx.fillStyle = band === 0 ? cast : band < 0 ? '#ffefbb49' : '#ffebbe3e'
+      for (let x = 56; x < 358; x++) {
+        const y = Math.round(40 + (x - 56) * slope)
+        const r = Math.round(5 + (x - 56) * spread)
+        q.ctx.fillRect(x, band <= 0 ? y - r : y + r, 1, band ? 1 : 2 * r)
+      }
     }
-    q.glow(56, 40, 57, 42, '#ff9033d9')
-    q.glow(56, 40, 39, 33, '#fff55cba')
-    for (let r = 23; r > 7; r -= 5) {
-      q.oval(56, 40, r, r - 1, '#fff7a169')
-      q.oval(56, 40, r - 2, r - 3, '#fc9f212b')
-    }
-    q.oval(56, 40, 9, 9, '#fffdea')
-    q.rect(21, 39, 97, 1, '#fff9c3c2')
+    q.ctx.drawImage(lens.canvas, 0, 0)
   }, (t, state) => state.unlocked ? 1 + Math.floor(t / 200) % 15 : 0)
 }
 
